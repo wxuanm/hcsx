@@ -3,34 +3,157 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1a7f37">
+<meta name="theme-color" content="#0B5FA5">
 <title>TAVR 术后监测</title>
 <link rel="icon" href="data:,">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/base.css">
 </head>
 <body>
-<main class="wrap">
-  <h1>TAVR 术后监测</h1>
-  <p class="notice">本应用是记录辅助工具，不是医疗器械，不能代替医生判断。身体不适请及时就医。</p>
+<header class="top-sos">
+  <a class="sos" href="tel:120">📞 拨打 120</a>
+</header>
 
-  <section class="card" aria-labelledby="entry-title">
-    <h2 id="entry-title">录入收缩压</h2>
-    <form id="entry-form" novalidate>
-      <label for="sys" class="field-label">收缩压（mmHg）</label>
-      <input id="sys" name="sys" class="field-input" type="text" inputmode="numeric" autocomplete="off">
+<main class="wrap" id="view">
+
+  <!-- 录入页 #/entry -->
+  <section id="page-entry" class="page" aria-labelledby="entry-title">
+    <h1 id="entry-title" class="sr-only">录入</h1>
+    <p class="notice">本应用是记录辅助工具，不是医疗器械，不能代替医生判断。身体不适请及时就医。</p>
+    <p id="today-status" class="card today" aria-live="polite">今天：早 ○　午 ○　晚 ○</p>
+
+    <form id="entry-form" class="card" novalidate>
+      <fieldset class="group">
+        <legend>测量数值</legend>
+        <div class="grid-2">
+          <label class="field">
+            <span class="field-label">收缩压（mmHg）</span>
+            <input name="sys" class="field-input" type="text" inputmode="decimal" autocomplete="off">
+          </label>
+          <label class="field">
+            <span class="field-label">舒张压（mmHg）</span>
+            <input name="dia" class="field-input" type="text" inputmode="decimal" autocomplete="off">
+          </label>
+          <label class="field">
+            <span class="field-label">心率（次/分）</span>
+            <input name="hr" class="field-input" type="text" inputmode="decimal" autocomplete="off">
+          </label>
+          <label class="field">
+            <span class="field-label">体重（kg）</span>
+            <input name="weight" class="field-input" type="text" inputmode="decimal" autocomplete="off">
+          </label>
+          <label class="field">
+            <span class="field-label">体温（℃）</span>
+            <input name="temp" class="field-input" type="text" inputmode="decimal" autocomplete="off">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>测量时间</legend>
+        <label class="field">
+          <span class="field-label">时间</span>
+          <input name="measuredAt" class="field-input" type="datetime-local">
+        </label>
+        <div class="radio-row" role="radiogroup" aria-label="时段">
+          <label class="radio"><input type="radio" name="period" value="morning"> 早</label>
+          <label class="radio"><input type="radio" name="period" value="noon"> 午</label>
+          <label class="radio"><input type="radio" name="period" value="evening"> 晚</label>
+        </div>
+        <p class="muted">时段按测量时间自动判定：<span id="period-label">—</span>（可手动修改）</p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>有没有以下不舒服？（可多选）</legend>
+        <div class="chips" id="symptoms">
+          <label class="chip chip-none"><input type="checkbox" name="symptoms" value="none"><span class="tick" aria-hidden="true">✓</span>今日无以上不适</label>
+          <label class="chip"><input type="checkbox" name="symptoms" value="dyspnea"><span class="tick" aria-hidden="true">✓</span>气短/憋气</label>
+          <label class="chip"><input type="checkbox" name="symptoms" value="edema"><span class="tick" aria-hidden="true">✓</span>下肢水肿</label>
+          <label class="chip"><input type="checkbox" name="symptoms" value="dizziness"><span class="tick" aria-hidden="true">✓</span>头晕/黑矇</label>
+          <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="syncope"><span class="tick" aria-hidden="true">✓</span>晕厥</label>
+          <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="chest_pain"><span class="tick" aria-hidden="true">✓</span>胸痛/胸闷</label>
+          <label class="chip"><input type="checkbox" name="symptoms" value="palpitation"><span class="tick" aria-hidden="true">✓</span>心悸/心跳不齐</label>
+          <label class="chip"><input type="checkbox" name="symptoms" value="puncture_site"><span class="tick" aria-hidden="true">✓</span>穿刺口异常</label>
+          <label class="chip"><input type="checkbox" name="symptoms" value="bleeding"><span class="tick" aria-hidden="true">✓</span>出血</label>
+          <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="stroke_signs"><span class="tick" aria-hidden="true">✓</span>肢体无力/口歪/说话不清</label>
+          <label class="chip"><input type="checkbox" name="symptoms" value="other"><span class="tick" aria-hidden="true">✓</span>其他</label>
+        </div>
+        <div id="emergency-inline" class="emergency-inline" hidden>
+          <p class="emergency-text">选中了需要紧急处理的症状，建议立即拨打 120。</p>
+          <a class="sos" href="tel:120">📞 拨打 120</a>
+        </div>
+        <label id="stroke-onset-wrap" class="field" hidden>
+          <span class="field-label">何时开始？（可不填）</span>
+          <input name="strokeOnsetAt" class="field-input" type="datetime-local">
+        </label>
+        <label id="symptom-other-wrap" class="field" hidden>
+          <span class="field-label">其他症状（最多 100 字）</span>
+          <input name="symptomOther" class="field-input" type="text" maxlength="100" autocomplete="off">
+        </label>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>记录人</legend>
+        <div class="radio-row">
+          <label class="radio"><input type="radio" name="recorder" value="patient" checked> 患者本人</label>
+          <label class="radio"><input type="radio" name="recorder" value="family"> 家属</label>
+        </div>
+      </fieldset>
+
+      <label class="field">
+        <span class="field-label">备注（最多 500 字）</span>
+        <textarea name="note" class="field-input" rows="2" maxlength="500"></textarea>
+      </label>
+
+      <p id="form-error" class="error" role="alert" hidden></p>
       <p id="sys-error" class="error" hidden></p>
-      <button type="submit" class="primary">保存</button>
+
+      <div id="confirm-panel" class="panel" role="region" aria-label="请检查数值" hidden>
+        <p class="panel-title">请检查数值</p>
+        <p id="confirm-text"></p>
+        <div class="panel-actions">
+          <button type="button" id="confirm-keep" class="secondary">确认无误，仍然保存</button>
+          <button type="button" id="confirm-edit" class="secondary">去修改</button>
+        </div>
+      </div>
+
+      <button type="submit" class="primary save">保存</button>
     </form>
-    <p id="status" class="ok" role="status" hidden></p>
+
+    <!-- 结果卡：需点"知道了"才关闭，关闭后才清空表单（FR-ENTRY-09） -->
+    <section id="result-card" class="card result" role="status" aria-label="保存结果" hidden>
+      <h2 id="result-title"></h2>
+      <ul id="result-list" class="result-list"></ul>
+      <button type="button" id="result-ack" class="primary">知道了</button>
+    </section>
   </section>
 
-  <section class="card" aria-labelledby="records-title">
-    <h2 id="records-title">最近记录</h2>
-    <p id="empty" class="muted">暂无记录</p>
-    <ul id="records" class="records"></ul>
+  <!-- 记录页 #/records（迭代 2：最小列表；编辑与删除在迭代 3） -->
+  <section id="page-records" class="page" hidden aria-labelledby="records-title">
+    <h1 id="records-title" class="sr-only">记录</h1>
+    <div class="card">
+      <h2>最近记录</h2>
+      <p id="empty" class="muted">暂无记录</p>
+      <ul id="records" class="records"></ul>
+    </div>
   </section>
 </main>
+
+<nav class="bottom-nav" aria-label="主导航">
+  <a href="#/entry" data-route="entry">录入</a>
+  <a href="#/records" data-route="records">记录</a>
+</nav>
+
+<div id="urgent" class="urgent" role="alertdialog" aria-modal="true" aria-label="紧急提示" hidden>
+  <div class="urgent-box">
+    <p class="urgent-icon" aria-hidden="true">⚠</p>
+    <p class="urgent-title">建议立即就医或拨打 120</p>
+    <ul id="urgent-list" class="urgent-list"></ul>
+    <a class="sos big" href="tel:120">📞 拨打 120</a>
+    <button type="button" id="urgent-ack" class="secondary">我知道了</button>
+  </div>
+</div>
+
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

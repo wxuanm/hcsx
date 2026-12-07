@@ -1,0 +1,156 @@
+// 迭代 2 录入流程端到端（07 §2.11）。测试数据全部虚构。
+import { test, expect } from '@playwright/test';
+
+const field = (page, name) => page.getByLabel(name, { exact: true });
+const symptom = (page, name) => page.getByRole('checkbox', { name, exact: true });
+const save = (page) => page.getByRole('button', { name: '保存', exact: true });
+const resultCard = (page) => page.getByRole('status', { name: '保存结果' });
+const urgent = (page) => page.getByRole('alertdialog', { name: '紧急提示' });
+
+test('T-E2E-01 录入四项未超出提示范围的值 → 保存 → 结果卡 → 知道了 → 表单清空、记录页出现该条', async ({ page }) => {
+  await page.goto('/tavr/');
+  await field(page, '收缩压（mmHg）').fill('１２６');
+  await field(page, '舒张压（mmHg）').fill('78');
+  await field(page, '心率（次/分）').fill('72');
+  await field(page, '体重（kg）').fill('61.4');
+  await field(page, '体温（℃）').fill('36.6');
+  await save(page).click();
+
+  await expect(resultCard(page)).toContainText('各项未超出提示范围');
+  await resultCard(page).getByRole('button', { name: '知道了' }).click();
+  await expect(resultCard(page)).toBeHidden();
+  await expect(field(page, '收缩压（mmHg）')).toHaveValue('');
+
+  await page.getByRole('link', { name: '记录' }).click();
+  await expect(page.locator('#records .record').first()).toContainText('血压 126/78');
+  await expect(page.locator('#records .record').first()).toContainText('心率 72');
+});
+
+test('T-E2E-02 心率 38 → 全屏紧急提示含 tel:120 → 点"我知道了"关闭后显示结果卡', async ({ page }) => {
+  await page.goto('/tavr/');
+  await field(page, '心率（次/分）').fill('38');
+  await save(page).click();
+
+  await expect(urgent(page)).toBeVisible();
+  await expect(urgent(page).getByRole('link', { name: '拨打 120' })).toHaveAttribute('href', 'tel:120');
+  await expect(urgent(page)).toContainText('心率 38 次/分，低于 40');
+  await urgent(page).getByRole('button', { name: '我知道了' }).click();
+  await expect(urgent(page)).toBeHidden();
+  await expect(resultCard(page)).toContainText('心率 38 次/分');
+});
+
+test('T-E2E-03 收缩压 300 → 提示"请检查数值"与确认面板；去修改 → 未保存；确认无误 → 保存并触发 AR-BP-01', async ({ page }) => {
+  await page.goto('/tavr/');
+  await field(page, '收缩压（mmHg）').fill('300');
+  await save(page).click();
+
+  const panel = page.getByRole('region', { name: '请检查数值' });
+  await expect(panel).toContainText('请检查数值');
+  await panel.getByRole('button', { name: '去修改' }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.locator('#records .record')).toHaveCount(0);
+
+  await save(page).click();
+  await page.getByRole('region', { name: '请检查数值' }).getByRole('button', { name: '确认无误，仍然保存' }).click();
+  await expect(resultCard(page)).toContainText('明显偏高');
+  await expect(page.getByRole('link', { name: '记录' })).toBeVisible();
+});
+
+test('T-E2E-13 录入页顶部 tel:120 按钮常驻可见，未保存时即可点击', async ({ page }) => {
+  await page.goto('/tavr/');
+  const sos = page.locator('.top-sos').getByRole('link', { name: '拨打 120' });
+  await expect(sos).toBeVisible();
+  await expect(sos).toHaveAttribute('href', 'tel:120');
+});
+
+test('T-E2E-14 选中胸痛/胸闷 → 症状区下方立即出现红色 [拨打 120]（未保存）；取消选中后消失', async ({ page }) => {
+  await page.goto('/tavr/');
+  const inline = page.locator('#emergency-inline');
+  await expect(inline).toBeHidden();
+  await symptom(page, '胸痛/胸闷').check();
+  await expect(inline.getByRole('link', { name: '拨打 120' })).toBeVisible();
+  await symptom(page, '胸痛/胸闷').uncheck();
+  await expect(inline).toBeHidden();
+});
+
+test('T-E2E-15 选中"今日无以上不适" → 其他症状被禁用；再选任一其他症状 → "今日无以上不适"自动取消', async ({ page }) => {
+  await page.goto('/tavr/');
+  await symptom(page, '今日无以上不适').check();
+  await expect(symptom(page, '头晕/黑矇')).toBeDisabled();
+  await symptom(page, '今日无以上不适').uncheck();
+  await expect(symptom(page, '头晕/黑矇')).toBeEnabled();
+  // 其他症状可选后，再选"今日无以上不适"：其他症状被清空并重新禁用（05 §3）
+  await symptom(page, '头晕/黑矇').check();
+  await symptom(page, '今日无以上不适').check();
+  await expect(symptom(page, '头晕/黑矇')).not.toBeChecked();
+  await expect(symptom(page, '头晕/黑矇')).toBeDisabled();
+});
+
+test('T-E2E-16 只勾选头晕、不填指标 → 保存成功；未勾选且未填指标 → 保存被阻止并提示', async ({ page }) => {
+  await page.goto('/tavr/');
+  await save(page).click();
+  await expect(page.locator('#form-error')).toContainText('请至少填写一项指标');
+  await expect(page.locator('#records .record')).toHaveCount(0);
+
+  await symptom(page, '头晕/黑矇').check();
+  await save(page).click();
+  await expect(resultCard(page)).toContainText('头晕或眼前发黑');
+});
+
+test('T-E2E-17 无预警保存后结果卡停留 10 秒仍在；点"知道了"后清空，记录人保持不变', async ({ page }) => {
+  await page.goto('/tavr/');
+  await page.getByLabel('家属', { exact: true }).check();
+  await field(page, '收缩压（mmHg）').fill('120');
+  await save(page).click();
+  await expect(resultCard(page)).toBeVisible();
+  await page.waitForTimeout(10_000);
+  await expect(resultCard(page)).toBeVisible();
+  await resultCard(page).getByRole('button', { name: '知道了' }).click();
+  await expect(field(page, '收缩压（mmHg）')).toHaveValue('');
+  await expect(page.getByLabel('家属', { exact: true })).toBeChecked();
+});
+
+test('T-E2E-19 选中肢体无力/口歪/说话不清 → 出现"何时开始？"；不填直接保存成功', async ({ page }) => {
+  await page.goto('/tavr/');
+  const onset = page.getByLabel('何时开始？', { exact: false });
+  await expect(onset).toBeHidden();
+  await symptom(page, '肢体无力/口歪/说话不清').check();
+  await expect(onset).toBeVisible();
+  await save(page).click();
+  await expect(urgent(page)).toBeVisible();
+  await urgent(page).getByRole('button', { name: '我知道了' }).click();
+  await expect(resultCard(page)).toContainText('疑似卒中表现');
+});
+
+test('T-E2E-20 特大字号（24px）+ 360px 宽：录入页无横向滚动；保存按钮与 [拨打 120] 均可见', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/tavr/');
+  await page.addStyleTag({ content: 'html { font-size: 24px !important; }' });
+  await symptom(page, '胸痛/胸闷').check();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expect(save(page)).toBeVisible();
+  await expect(page.locator('#emergency-inline').getByRole('link', { name: '拨打 120' })).toBeVisible();
+});
+
+test('T-E2E-21b 时段可手动修改：选"晚"后保存，记录时段为晚（FR-ENTRY-03）', async ({ page }) => {
+  await page.goto('/tavr/');
+  await page.getByRole('radio', { name: '晚', exact: true }).check();
+  await field(page, '收缩压（mmHg）').fill('120');
+  await save(page).click();
+  await expect(resultCard(page)).toBeVisible();
+  await resultCard(page).getByRole('button', { name: '知道了' }).click();
+  await page.getByRole('link', { name: '记录' }).click();
+  await expect(page.locator('#records .record').first()).toContainText('（晚）');
+});
+
+test('T-E2E-FR-ALERT-07 首页今日状态：录入后当前时段标记为 ✓（与运行时的本地时间一致）', async ({ page }) => {
+  await page.goto('/tavr/');
+  const h = new Date().getHours();
+  const key = h >= 4 && h < 12 ? '早' : h >= 12 && h < 18 ? '午' : '晚';
+  await expect(page.locator('#today-status')).toContainText(`${key} ○`);
+  await field(page, '收缩压（mmHg）').fill('120');
+  await save(page).click();
+  await resultCard(page).getByRole('button', { name: '知道了' }).click();
+  await expect(page.locator('#today-status')).toContainText(`${key} ✓`);
+});

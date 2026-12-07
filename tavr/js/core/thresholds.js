@@ -1,0 +1,20 @@
+// 阈值默认值（02 §5，通用参考值，未经医生确认）。纯数据，不可修改。
+export const DEFAULT_THRESHOLDS = Object.freeze({
+  'hr.urgentLow': 40,
+  'hr.low': 50,
+  'hr.high': 100,
+  'hr.veryHigh': 120,
+  'bp.sysHigh': 140,
+  'bp.diaHigh': 90,
+  'bp.sysVeryHigh': 180,
+  'bp.diaVeryHigh': 110,
+  'bp.sysLow': 90,
+  'bp.consecutiveDays': 3,
+  'wt.gain3d': 1.5,
+  'wt.gain7d': 2.5,
+  'wt.loss3d': 2.0,
+  'temp.notice': 37.3,
+  'temp.contact': 38.0,
+  'temp.urgent': 39.0,
+  'temp.low': 35.5,
+});
