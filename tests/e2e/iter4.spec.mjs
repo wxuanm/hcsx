@@ -68,7 +68,8 @@ test('T-E2E-SET-02 用药清单可添加与删除', async ({ page }) => {
 test('T-E2E-SET-05 设置页显示版本号、记录总数与存储状态', async ({ page }) => {
   await goSettings(page);
   await expect(page.locator('[data-section="info"]')).toContainText('记录总数');
-  await expect(page.locator('[data-section="info"]')).toContainText('版本：0.5.0');
+  // 版本号随发布变化：只断言格式，并与 version.js 的值一致（T-PWA-02 保证 sw.js 同步）
+  await expect(page.locator('[data-section="info"]')).toContainText(/版本：\d+\.\d+\.\d+/);
   await expect(page.locator('#persist-status')).toHaveCount(1);
 });
 

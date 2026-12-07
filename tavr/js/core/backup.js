@@ -152,3 +152,84 @@ function sortKeys(v) {
   }
   return v;
 }
+
+/* ---------------- 导入（迭代 5，FR-BACKUP-02/03，03 §5.2） ---------------- */
+
+/**
+ * 解密并逐条校验备份（T-BACKUP-05~08）。任一条记录有硬性错误则整体拒绝，报告序号（从 1 开始）。
+ * 超出合理录入范围但已确认的值视为有效（它们是用户当时确认过的数据）。
+ * @param {object} file    .tavrbak 外层对象（已解析的 JSON）
+ * @param {string} password
+ * @param {(rec: object) => {ok: boolean, errors: object}} validateRecord  由 core/model 提供
+ */
+export async function parseBackup(file, password, validateRecord) {
+  let raw = file;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      throw new Error(ERR_FORMAT);
+    }
+  }
+  const payload = await decryptBackup(raw, password);
+  if (!Array.isArray(payload.records)) throw new Error(ERR_FORMAT);
+  payload.records.forEach((r, i) => {
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.measuredAt) {
+      throw new Error(`备份第 ${i + 1} 条记录格式不正确，整个备份未导入。`);
+    }
+    if (validateRecord) {
+      const v = validateRecord(r);
+      if (!v.ok) {
+        throw new Error(`备份第 ${i + 1} 条记录数据有误（${Object.keys(v.errors).join('、')}），整个备份未导入。`);
+      }
+    }
+  });
+  return payload;
+}
+
+/** 导入前预览（FR-BACKUP-03、T-BACKUP-09）：记录数与本地日期范围 */
+export function previewBackup(payload) {
+  const dates = payload.records.map((r) => r.measuredAt.slice(0, 10)).sort();
+  return {
+    count: payload.records.length,
+    earliest: dates.length ? dates[0] : null,
+    latest: dates.length ? dates[dates.length - 1] : null,
+  };
+}
+
+/**
+ * 计算导入结果（纯函数，不修改输入）。
+ * - replace（覆盖）：结果等于备份内容；设置采用备份的设置；
+ * - merge（合并）：按 ID 去重，ID 相同保留 updatedAt 较新者（相同则保留本机）；设置保留本机。
+ * @returns {{records: object[], settings: object, counts: {added, updated, skipped}}}
+ */
+export function planImport({ mode, local = [], incoming = [], localSettings, incomingSettings }) {
+  if (mode === 'replace') {
+    return {
+      records: incoming.map((r) => ({ ...r })),
+      settings: incomingSettings ?? localSettings,
+      counts: { added: incoming.length, updated: 0, skipped: 0 },
+    };
+  }
+  if (mode !== 'merge') throw new Error(`未知的导入方式：${mode}`);
+
+  const byId = new Map(local.map((r) => [r.id, { ...r }]));
+  const counts = { added: 0, updated: 0, skipped: 0 };
+  for (const inc of incoming) {
+    const cur = byId.get(inc.id);
+    if (!cur) {
+      byId.set(inc.id, { ...inc });
+      counts.added += 1;
+    } else if (Date.parse(inc.updatedAt) > Date.parse(cur.updatedAt)) {
+      byId.set(inc.id, { ...inc });
+      counts.updated += 1;
+    } else {
+      counts.skipped += 1;
+    }
+  }
+  return {
+    records: [...byId.values()],
+    settings: localSettings,
+    counts,
+  };
+}

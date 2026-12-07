@@ -219,6 +219,40 @@
       </form>
     </div>
 
+    <div class="card" data-section="import">
+      <h2>从备份恢复</h2>
+      <p class="notice">导入会替换或合并手机里的数据。导入前建议先导出一次当前备份。</p>
+      <label class="field"><span class="field-label">选择备份文件（.tavrbak）</span><input id="import-file" type="file" accept=".tavrbak,application/octet-stream"></label>
+      <label class="field"><span class="field-label">备份密码</span><input id="import-password" class="field-input" type="password" autocomplete="off"></label>
+      <button type="button" id="import-read" class="secondary">读取备份</button>
+      <p id="import-error" class="error" role="alert" hidden></p>
+      <div id="import-preview" class="panel" role="region" aria-label="导入预览" hidden>
+        <p id="import-summary"></p>
+        <fieldset class="group">
+          <legend>导入方式（请选择一项）</legend>
+          <label class="radio"><input type="radio" name="importMode" value="replace"> 覆盖（清空现有数据后导入）</label>
+          <label class="radio"><input type="radio" name="importMode" value="merge"> 合并（按记录编号去重）</label>
+        </fieldset>
+        <button type="button" id="import-confirm" class="primary">确认导入</button>
+      </div>
+      <p id="import-status" class="ok" role="status" aria-label="导入结果" hidden></p>
+    </div>
+
+    <div class="card" data-section="clear">
+      <h2>清除全部数据</h2>
+      <p class="notice">将删除手机上的全部记录和设置，且无法撤销。执行前请先导出备份。</p>
+      <button type="button" id="clear-open" class="secondary">清除全部数据</button>
+      <div id="clear-panel" class="panel" role="region" aria-label="确认清除" hidden>
+        <label class="field"><span class="field-label">输入"删除"两字以确认</span><input id="clear-confirm-text" class="field-input" type="text" autocomplete="off"></label>
+        <p id="clear-error" class="error" role="alert" hidden></p>
+        <div class="panel-actions">
+          <button type="button" id="clear-confirm" class="primary">确认清除</button>
+          <button type="button" id="clear-cancel" class="secondary">取消</button>
+        </div>
+      </div>
+      <p id="clear-status" class="ok" role="status" aria-label="清除结果" hidden></p>
+    </div>
+
     <div class="card" data-section="about">
       <h2>关于</h2>
     </div>

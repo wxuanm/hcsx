@@ -10,6 +10,8 @@ import { bindEdit } from './ui/edit.js';
 import { bindSettings } from './ui/settings.js';
 import { bindSettingsPage, applyFontScale } from './ui/settings-page.js';
 import { bindBanners } from './ui/banners.js';
+import { bindImportPage } from './ui/import-page.js';
+import { applyImport, resetAll } from './store/import.js';
 import { parseRoute, showRoute } from './router.js';
 import { todayPeriods } from './core/status.js';
 import { thresholdsOnly, normalizeSettings } from './core/settings.js';
@@ -90,6 +92,25 @@ async function start() {
     recordCount: () => records.count(),
     lastBackupAt: () => meta.get('lastBackupAt'),
     persistLabel: async () => persistenceLabel(await requestPersistence()),
+  });
+
+  // 导入与清除（迭代 5）：写库经 store/import.js 的单事务函数完成
+  bindImportPage({
+    listRecords: () => records.listAll(),
+    loadSettings: () => settingsRepo.load(),
+    applyImport: async ({ mode, records: recs, settings: sets }) => {
+      await applyImport({ db, mode, records: recs, settings: sets });
+      settingsCache = normalizeSettings(sets);
+    },
+    resetAll: async () => {
+      await resetAll({ db });
+      settingsCache = normalizeSettings(await settingsRepo.load());
+      applyFontScale(settingsCache.ui.fontScale);
+    },
+    afterChange: async () => {
+      await refreshAll();
+      await settingsPage.render();
+    },
   });
 
   // 备份导出（迭代 3）：表单位于设置页内，逻辑保持不变
