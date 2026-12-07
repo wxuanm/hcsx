@@ -2,41 +2,35 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TAVR 监测 · 访问测试</title>
-<style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px 20px; background: #f7f7f5; color: #222; font-size: 20px; line-height: 1.6; }
-  .card { max-width: 520px; margin: 0 auto 16px; padding: 20px; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  h1 { font-size: 26px; margin: 0 0 8px; color: #1a7f37; }
-  dt { color: #666; font-size: 16px; margin-top: 10px; }
-  dd { margin: 0; word-break: break-all; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a7f37">
+<title>TAVR 术后监测</title>
+<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/base.css">
 </head>
 <body>
-  <div class="card">
-    <h1>✓ 访问成功</h1>
-    <p>能看到这一页，说明这台手机在当前网络下可以打开 hcsx.pages.dev。请分别在家里 Wi-Fi 和移动数据下各打开一次。</p>
-  </div>
-  <div class="card">
-    <dl>
-      <dt>浏览器信息</dt><dd id="ua"></dd>
-      <dt>是否在微信内打开</dt><dd id="wx"></dd>
-      <dt>本地存储（IndexedDB）</dt><dd id="idb"></dd>
-      <dt>持久存储</dt><dd id="persist"></dd>
-      <dt>打开时间</dt><dd id="t"></dd>
-    </dl>
-  </div>
-<script>
-  const $ = id => document.getElementById(id);
-  $('ua').textContent = navigator.userAgent;
-  $('wx').textContent = /MicroMessenger/i.test(navigator.userAgent) ? '是（正式版需改用 Chrome/Edge 打开）' : '否';
-  $('idb').textContent = 'indexedDB' in window ? '支持' : '不支持';
-  $('t').textContent = new Date().toLocaleString('zh-CN');
-  if (navigator.storage && navigator.storage.persisted) {
-    navigator.storage.persisted().then(p => { $('persist').textContent = p ? '已授予' : '未授予（安装到桌面后通常会授予）'; });
-  } else {
-    $('persist').textContent = '不支持';
-  }
-</script>
+<main class="wrap">
+  <h1>TAVR 术后监测</h1>
+  <p class="notice">本应用是记录辅助工具，不是医疗器械，不能代替医生判断。身体不适请及时就医。</p>
+
+  <section class="card" aria-labelledby="entry-title">
+    <h2 id="entry-title">录入收缩压</h2>
+    <form id="entry-form" novalidate>
+      <label for="sys" class="field-label">收缩压（mmHg）</label>
+      <input id="sys" name="sys" class="field-input" type="text" inputmode="numeric" autocomplete="off">
+      <p id="sys-error" class="error" hidden></p>
+      <button type="submit" class="primary">保存</button>
+    </form>
+    <p id="status" class="ok" role="status" hidden></p>
+  </section>
+
+  <section class="card" aria-labelledby="records-title">
+    <h2 id="records-title">最近记录</h2>
+    <p id="empty" class="muted">暂无记录</p>
+    <ul id="records" class="records"></ul>
+  </section>
+</main>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

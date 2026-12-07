@@ -1,0 +1,18 @@
+{
+  "name": "hcsx",
+  "version": "0.1.0",
+  "private": true,
+  "description": "患者居家监测工具包（仓库根即 Cloudflare Pages 输出目录；运行时零依赖，此处仅为开发与测试工具）",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "test:utc": "node tests/run.mjs utc",
+    "test:coverage": "node tests/run.mjs coverage",
+    "test:e2e": "playwright test",
+    "serve": "node tests/serve.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "fake-indexeddb": "6.2.8"
+  }
+}

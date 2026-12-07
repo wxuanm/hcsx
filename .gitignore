@@ -5,3 +5,5 @@ node_modules/
 # 健康数据备份文件，切勿提交
 *.tavrbak
 *backup*.json
+test-results/
+playwright-report/
