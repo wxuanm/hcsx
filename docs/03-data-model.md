@@ -1,6 +1,6 @@
 # 03 数据模型
 
-> 状态：v1.0 草案 · 数据结构版本 `schemaVersion = 1`
+> 状态：v1.1 草案（设计 review 修订）· 数据结构版本 `schemaVersion = 1`。尚未发布任何版本，本次修订直接并入 v1 结构，无需迁移。
 > 实现：`tavr/js/core/model.js`（校验、默认值、迁移，纯函数）、`tavr/js/store/db.js`（IndexedDB 读写）
 
 ## 1. 存储总览
@@ -34,6 +34,9 @@
 | `weight` | number \| null | 否 | 体重 kg，1 位小数 |
 | `temp` | number \| null | 否 | 体温 ℃，1 位小数 |
 | `symptoms` | string[] | 是 | 症状代码数组，可为空（代码见 02 文档 §4） |
+| `strokeOnsetAt` | string \| null | 否 | 卒中表现首次出现时间，ISO 8601；仅当 `symptoms` 含 `stroke_signs` 时有意义，不晚于 `measuredAt`。留空即"不清楚"（FR-ENTRY-12） |
+| `valueConfirmed` | boolean | 是 | 超出合理录入范围的数值是否经用户二次确认后保存，默认 `false`（FR-ENTRY-07） |
+| `lastRevision` | object \| null | 是 | 最近一次编辑前的版本，默认 `null`。结构：`{ "at": ISO 时间, "measuredAt", "sys", "dia", "hr", "weight", "temp", "symptoms", "symptomOther", "strokeOnsetAt", "recorder", "note" }`。每次编辑覆盖为编辑前的版本；仅保存无变化不写入（FR-RECORD-03） |
 | `symptomOther` | string | 否 | `symptoms` 含 `other` 时的描述，≤ 100 字 |
 | `recorder` | `"patient"` \| `"family"` | 是 | 记录人 |
 | `note` | string | 否 | 备注，≤ 500 字 |
@@ -56,14 +59,19 @@
 
 **其他校验**
 
-- 至少一个指标有值，或 `symptoms` 非空（FR-ENTRY-01）。
+- 至少一个指标有值，或 `symptoms` 非空（含 `none`，即"今日无以上不适"）（FR-ENTRY-01）。
 - `sys` 与 `dia` 同时存在时，必须 `sys > dia`。
 - `measuredAt` 不得晚于当前时间 5 分钟以上（FR-ENTRY-02）。
 - 小数输入超过 1 位时四舍五入到 1 位（不报错）。
 - 输入兼容中文全角数字和全角小数点（`３６．５` → `36.5`）。
 - `symptoms` 只能包含已定义的代码，且不重复。
 
-校验函数返回 `{ ok: boolean, errors: { [field]: message } }`，由界面逐字段显示。
+- 超出合理范围的字段（见上表）：列入 `needsConfirmation`。若 `valueConfirmed = false`，**不允许保存**，界面提示"请检查数值"并提供二次确认；用户确认后写入 `valueConfirmed = true`，`needsConfirmation` 为空，方可保存。
+- `strokeOnsetAt` 不得晚于 `measuredAt`。
+- `symptoms` 含 `none` 时，不得同时含其他代码（与界面互斥规则一致）。
+- 编辑记录时，若可编辑字段有变化，将修改前版本写入 `lastRevision`（覆盖旧值）；无变化（仅保存）不写入。
+
+校验函数返回 `{ ok: boolean, errors: { [field]: message }, needsConfirmation: string[] }`，由界面逐字段显示。`ok` 为 `false` 表示存在硬性错误；保存条件为 `ok` 且 `needsConfirmation` 为空（或用户已确认）。
 
 ### 2.3 示例
 
@@ -75,6 +83,8 @@
   "sys": 132, "dia": 78, "hr": 47,
   "weight": 61.4, "temp": 36.6,
   "symptoms": ["dizziness"],
+  "strokeOnsetAt": null,
+  "valueConfirmed": false, "lastRevision": null,
   "symptomOther": "",
   "recorder": "patient",
   "note": "",
@@ -184,6 +194,7 @@
 - IndexedDB 的 `onupgradeneeded` 中只做对象仓库/索引的结构变更；字段级数据迁移在打开数据库后、首次读取前统一执行，并在一个事务中完成。
 - **每个迁移都必须有测试**：给定旧版本样例数据 → 断言新版本结构。
 - 应用读到**高于自身**的 `schemaVersion`（例如导入了新版本导出的备份）时，拒绝导入并提示"请先更新应用"。
+- 本版本（2026-12-07 修订）在 `schemaVersion = 1` 内直接定义字段，因尚未发布，不存在需要迁移的旧数据。发布后再新增字段须递增 `schemaVersion` 并提供迁移。
 
 ## 7. 派生数据（不存储，实时计算）
 
@@ -193,4 +204,8 @@
 | 年龄 | `core/dates.js` | 当前年份 − 出生年份 |
 | 指标统计 | `core/stats.js` | 次数 / 平均 / 最高（含日期）/ 最低（含日期）/ 超阈值次数 |
 | 体重 3 日 / 7 日变化 | `core/alerts.js` | 与 AR-WT 规则共用同一函数 |
+| 晨起统计 | `core/stats.js` | 血压、心率另加"晨起"行，取 `period = morning` 的记录 |
+| 数据覆盖 | `core/stats.js` | 统计区间内有记录天数、缺测天数 |
+| 症状统计 | `core/stats.js` | `none`（今日无以上不适）、未询问（`symptoms` 为空）、各症状分开计数 |
+| 报告分组依据 | `core/dates.js` | 按自然日（本地时间 00:00 起算）分组；00:00–03:59 的记录计入其自然日（可能与其所属时段"晚"不在同一天，报告中注明） |
 | 今日状态 | `core/status.js` | AR-STAT 规则 |
