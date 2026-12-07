@@ -1,5 +1,6 @@
 // 录入页控制器（05 §3）。收集表单、呈现结果；校验与预警在 core/entry.js，写库经注入的仓库。
 import { prepareRecord } from '../core/entry.js';
+import { hasRecentRecord } from '../core/status.js';
 import { periodOf, toLocalIso } from '../core/dates.js';
 import { DEFAULT_THRESHOLDS } from '../core/thresholds.js';
 import { renderResult } from './result.js';
@@ -45,10 +46,15 @@ export function bindEntry({
     otherWrap: $('symptom-other-wrap'),
     periodLabel: $('period-label'),
     urgent: $('urgent'),
+    repeatPanel: $('repeat-panel'),
+    repeatKeep: $('repeat-keep'),
+    repeatCancel: $('repeat-cancel'),
   };
 
   /** 超范围待确认的原始输入（确认后再保存） */
   let pending = null;
+  /** 10 分钟重复提示时暂存的原始输入（FR-ENTRY-10） */
+  let pendingRepeat = null;
   /** 结果卡展示的本次填写项（保存前快照） */
   let shown = [];
 
@@ -156,7 +162,7 @@ export function bindEntry({
     pending = null;
   }
 
-  async function submit(raw) {
+  async function submit(raw, { skipRepeat = false } = {}) {
     const history = await records.listAll();
     const result = prepareRecord(raw, { now: now(), id: newId(), history, thresholds: thresholds() });
 
@@ -167,6 +173,14 @@ export function bindEntry({
     if (result.status === 'confirm') {
       pending = raw;
       showConfirm(result.needsConfirmation);
+      return;
+    }
+
+    // FR-ENTRY-10：10 分钟内已有记录时先确认（只在真正保存前问，不影响校验流程）
+    if (!skipRepeat && hasRecentRecord(history, now())) {
+      pendingRepeat = raw;
+      el.repeatPanel.hidden = false;
+      el.repeatKeep.focus();
       return;
     }
 
@@ -206,6 +220,19 @@ export function bindEntry({
     const raw = { ...pending, valueConfirmed: true };
     hideConfirm();
     await submit(raw);
+  });
+
+  el.repeatKeep.addEventListener('click', async () => {
+    if (!pendingRepeat) return;
+    const raw = pendingRepeat;
+    pendingRepeat = null;
+    el.repeatPanel.hidden = true;
+    await submit(raw, { skipRepeat: true });
+  });
+
+  el.repeatCancel.addEventListener('click', () => {
+    pendingRepeat = null;
+    el.repeatPanel.hidden = true;
   });
 
   el.confirmEdit.addEventListener('click', () => {

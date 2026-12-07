@@ -38,3 +38,20 @@ test('T-STAT-04 23 小时前有 contact 预警 → AR-STAT-02；25 小时前 →
   const notice = rec(hoursAgo(23), { alerts: [{ level: 'notice', ruleId: 'AR-HR-04' }] });
   assert.equal(statusAlerts([notice], NOW).some((x) => x.ruleId === 'AR-STAT-02'), false);
 });
+
+import { hasRecentRecord } from '../../tavr/js/core/status.js';
+
+test('T-ENTRY-REPEAT 10 分钟内已有记录 → true；刚好 10 分钟 → false（边界）', () => {
+  const now = new Date(2026, 11, 7, 9, 0, 0);
+  const at = (min) => toLocalIso(new Date(2026, 11, 7, 9, min, 0));
+  assert.equal(hasRecentRecord([rec(at(-9))], now), true);
+  assert.equal(hasRecentRecord([rec(at(-10))], now), false);
+  assert.equal(hasRecentRecord([rec(at(-30))], now), false);
+  assert.equal(hasRecentRecord([], now), false);
+});
+
+test('T-ENTRY-REPEAT 只看 measuredAt 的时间差，与日期/时段无关', () => {
+  const now = new Date(2026, 11, 7, 0, 5, 0);
+  const prev = toLocalIso(new Date(2026, 11, 6, 23, 58, 0));
+  assert.equal(hasRecentRecord([rec(prev)], now), true);
+});

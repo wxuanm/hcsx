@@ -117,6 +117,14 @@
         </div>
       </div>
 
+      <div id="repeat-panel" class="panel" role="region" aria-label="重复记录" hidden>
+        <p class="panel-title">刚刚已记录过一次，确定再记一条吗？</p>
+        <div class="panel-actions">
+          <button type="button" id="repeat-keep" class="secondary">确定再记</button>
+          <button type="button" id="repeat-cancel" class="secondary">取消</button>
+        </div>
+      </div>
+
       <button type="submit" class="primary save">保存</button>
     </form>
 
@@ -128,7 +136,7 @@
     </section>
   </section>
 
-  <!-- 记录页 #/records（迭代 2：最小列表；编辑与删除在迭代 3） -->
+  <!-- 记录页 #/records：列表、展开、编辑、删除（FR-RECORD-01/03/04） -->
   <section id="page-records" class="page" hidden aria-labelledby="records-title">
     <h1 id="records-title" class="sr-only">记录</h1>
     <div class="card">
@@ -137,11 +145,57 @@
       <ul id="records" class="records"></ul>
     </div>
   </section>
+
+  <!-- 编辑页（复用录入表单结构，FR-RECORD-03） -->
+  <section id="page-edit" class="page" hidden aria-labelledby="edit-title">
+    <h1 id="edit-title" class="sr-only">编辑记录</h1>
+    <form id="edit-form" class="card" novalidate>
+      <p class="notice">编辑后将重新评估预警，并保留修改前的数值。</p>
+      <div class="grid-2">
+        <label class="field"><span class="field-label">编辑：收缩压（mmHg）</span><input name="sys" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field"><span class="field-label">编辑：舒张压（mmHg）</span><input name="dia" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field"><span class="field-label">编辑：心率（次/分）</span><input name="hr" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field"><span class="field-label">编辑：体重（kg）</span><input name="weight" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field"><span class="field-label">编辑：体温（℃）</span><input name="temp" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <label class="field"><span class="field-label">备注（最多 500 字）</span><textarea name="note" class="field-input" rows="2" maxlength="500"></textarea></label>
+      <p id="edit-error" class="error" role="alert" hidden></p>
+      <div id="edit-confirm" class="panel" role="region" aria-label="请检查数值" hidden>
+        <p class="panel-title">请检查数值</p>
+        <p id="edit-confirm-text"></p>
+        <div class="panel-actions">
+          <button type="button" id="edit-confirm-keep" class="secondary">确认无误，仍然保存</button>
+          <button type="button" id="edit-confirm-edit" class="secondary">去修改</button>
+        </div>
+      </div>
+      <button type="submit" class="primary">保存修改</button>
+      <button type="button" id="edit-cancel" class="secondary">取消</button>
+    </form>
+  </section>
+
+  <!-- 设置页 #/settings（迭代 3：备份导出与存储状态；其余在迭代 4） -->
+  <section id="page-settings" class="page" hidden aria-labelledby="settings-title">
+    <h1 id="settings-title" class="sr-only">设置</h1>
+    <div class="card">
+      <h2>数据与备份</h2>
+      <p id="persist-status" class="muted">正在检查存储状态…</p>
+      <p id="last-backup" class="muted">尚未导出备份</p>
+      <p class="notice">备份文件已加密。<strong>忘记备份密码将无法恢复备份。</strong></p>
+      <form id="backup-form" novalidate>
+        <label class="field"><span class="field-label">备份密码（至少 6 位）</span><input name="pw" class="field-input" type="password" autocomplete="new-password"></label>
+        <label class="field"><span class="field-label">再输入一次密码</span><input name="pw2" class="field-input" type="password" autocomplete="new-password"></label>
+        <p id="backup-error" class="error" role="alert" hidden></p>
+        <p id="backup-status" class="ok" role="status" aria-label="导出结果" hidden></p>
+        <button type="submit" class="primary">导出加密备份</button>
+      </form>
+    </div>
+  </section>
 </main>
 
 <nav class="bottom-nav" aria-label="主导航">
   <a href="#/entry" data-route="entry">录入</a>
   <a href="#/records" data-route="records">记录</a>
+  <a href="#/settings" data-route="settings">设置</a>
 </nav>
 
 <div id="urgent" class="urgent" role="alertdialog" aria-modal="true" aria-label="紧急提示" hidden>

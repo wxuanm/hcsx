@@ -187,3 +187,22 @@ export function buildRecord(input, { now, id, alerts = [], thresholdsSnapshot = 
   };
   return rec;
 }
+
+/** 可编辑字段（03 §2.1 lastRevision 结构所列的字段） */
+const EDITABLE = ['measuredAt', 'sys', 'dia', 'hr', 'weight', 'temp', 'symptoms', 'symptomOther', 'strokeOnsetAt', 'recorder', 'note'];
+
+const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * 编辑记录（FR-RECORD-03、03 §2.2）。
+ * - 仅当可编辑字段真的变化时：lastRevision = 编辑前的快照（覆盖旧值），updatedAt = now；
+ * - 无变化（仅保存）：原样返回，lastRevision 与 updatedAt 都不变。
+ * 调用方负责重新评估预警并写回 alerts（见 core/entry.js）。
+ */
+export function applyEdit(record, changes, { now }) {
+  const next = { ...record, ...changes };
+  const changed = EDITABLE.some((k) => !sameValue(record[k], next[k]));
+  if (!changed) return record;
+  const snapshot = { at: now, ...Object.fromEntries(EDITABLE.map((k) => [k, record[k] ?? null])) };
+  return { ...next, lastRevision: snapshot, updatedAt: now };
+}

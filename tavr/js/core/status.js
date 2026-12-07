@@ -46,3 +46,13 @@ export function statusAlerts(records, now) {
   }
   return out;
 }
+
+const REPEAT_WINDOW_MS = 10 * 60_000;
+
+/** FR-ENTRY-10：10 分钟内（不含边界）是否已有记录，用于"确定再记一条吗？"面板 */
+export function hasRecentRecord(records, now) {
+  return records.some((r) => {
+    const diff = now.getTime() - Date.parse(r.measuredAt);
+    return diff >= 0 && diff < REPEAT_WINDOW_MS;
+  });
+}
