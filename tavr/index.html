@@ -15,6 +15,7 @@
 </header>
 
 <main class="wrap" id="view">
+  <div id="banner" class="banner" role="region" aria-label="提示" hidden></div>
 
   <!-- 录入页 #/entry -->
   <section id="page-entry" class="page" aria-labelledby="entry-title">
@@ -176,6 +177,34 @@
   <!-- 设置页 #/settings（迭代 3：备份导出与存储状态；其余在迭代 4） -->
   <section id="page-settings" class="page" hidden aria-labelledby="settings-title">
     <h1 id="settings-title" class="sr-only">设置</h1>
+
+    <div class="card" data-section="info"><p class="muted">正在读取…</p></div>
+
+    <div class="card">
+      <h2>患者信息</h2>
+      <div data-section="patient"></div>
+    </div>
+
+    <div class="card">
+      <h2>用药清单</h2>
+      <div data-section="meds"></div>
+    </div>
+
+    <div class="card">
+      <h2>预警阈值</h2>
+      <div data-section="thresholds"></div>
+    </div>
+
+    <div class="card">
+      <h2>显示</h2>
+      <p class="muted">字号</p>
+      <div class="radio-row" role="radiogroup" aria-label="字号">
+        <label class="radio"><input type="radio" name="fontScale" value="normal"> 标准</label>
+        <label class="radio"><input type="radio" name="fontScale" value="large"> 大</label>
+        <label class="radio"><input type="radio" name="fontScale" value="xlarge"> 特大</label>
+      </div>
+    </div>
+
     <div class="card">
       <h2>数据与备份</h2>
       <p id="persist-status" class="muted">正在检查存储状态…</p>
@@ -188,6 +217,10 @@
         <p id="backup-status" class="ok" role="status" aria-label="导出结果" hidden></p>
         <button type="submit" class="primary">导出加密备份</button>
       </form>
+    </div>
+
+    <div class="card" data-section="about">
+      <h2>关于</h2>
     </div>
   </section>
 </main>

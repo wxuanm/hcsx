@@ -1,0 +1,350 @@
+// 设置页（迭代 4：05 §7、FR-SET-01~05、FR-ALERT-05）。
+// 所有用户文本用 textContent 输出（SEC-05）。校验与数值逻辑在 core/settings.js，存储经注入的 repo。
+import {
+  validateThresholds,
+  thresholdsOnly,
+  applyPacemakerSuggestion,
+  restoreDefaults,
+} from '../core/settings.js';
+
+const THRESHOLD_LABELS = {
+  'hr.urgentLow': ['心率紧急下限', '次/分'],
+  'hr.low': ['心率偏低', '次/分'],
+  'hr.high': ['心率偏高', '次/分'],
+  'hr.veryHigh': ['心率很高', '次/分'],
+  'bp.sysHigh': ['收缩压偏高', 'mmHg'],
+  'bp.diaHigh': ['舒张压偏高', 'mmHg'],
+  'bp.sysVeryHigh': ['收缩压明显偏高', 'mmHg'],
+  'bp.diaVeryHigh': ['舒张压明显偏高', 'mmHg'],
+  'bp.sysLow': ['收缩压偏低', 'mmHg'],
+  'bp.consecutiveDays': ['连续偏高天数', '天'],
+  'wt.gain3d': ['3 天增加', 'kg'],
+  'wt.gain7d': ['7 天增加', 'kg'],
+  'wt.loss3d': ['3 天下降', 'kg'],
+  'temp.notice': ['体温留意', '℃'],
+  'temp.contact': ['体温联系医生', '℃'],
+  'temp.urgent': ['体温高热', '℃'],
+  'temp.low': ['体温偏低', '℃'],
+};
+
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+
+/**
+ * @param {object} deps
+ * @param {HTMLElement} deps.root         #page-settings
+ * @param {{ load: () => Promise<object>, save: (s: object) => Promise<object> }} deps.settings
+ * @param {(s: object) => void} deps.onChange   设置保存后通知（用于更新阈值缓存）
+ * @param {string} deps.appVersion
+ * @param {() => Promise<number>} deps.recordCount
+ * @param {() => Promise<string|undefined>} deps.lastBackupAt
+ * @param {() => Promise<string>} deps.persistLabel
+ */
+/** 字号档落到根元素（CSS 在 base.css 中按 data-font 调整；large 为默认，不加属性） */
+export function applyFontScale(scale, doc = document) {
+  if (scale === 'normal' || scale === 'xlarge') doc.documentElement.dataset.font = scale;
+  else delete doc.documentElement.dataset.font;
+}
+
+export function bindSettingsPage(deps) {
+  const { root, settings: repo, onChange, appVersion, recordCount, lastBackupAt, persistLabel } = deps;
+  let current = null;
+
+  async function render() {
+    current = await repo.load();
+    root.querySelector('[data-section="patient"]').replaceChildren(...patientFields(current));
+    root.querySelector('[data-section="thresholds"]').replaceChildren(...thresholdFields(current));
+    root.querySelector('[data-section="meds"]').replaceChildren(...medFields(current));
+    root.querySelector('[data-section="about"]').replaceChildren(...aboutFields(appVersion));
+    bindFontScale(current);
+    const count = await recordCount();
+    const last = await lastBackupAt();
+    root.querySelector('[data-section="info"]').replaceChildren(
+      el('p', 'muted', `记录总数：${count} 条`),
+      el('p', 'muted', last ? `上次导出备份：${new Date(last).toLocaleString('zh-CN')}` : '尚未导出备份'),
+      el('p', 'muted', await persistLabel()),
+      el('p', 'muted', `版本：${appVersion}`),
+    );
+  }
+
+  /* ---- 患者信息（FR-SET-01）：只保存有效字段；不做与阈值的联动写入 ---- */
+  function patientFields(s) {
+    const p = s.patient;
+    const form = el('form', 'settings-form');
+    form.id = 'patient-form';
+    const input = (name, label, value, type = 'text') => {
+      const lab = el('label', 'field');
+      lab.append(el('span', 'field-label', label));
+      const i = el('input', 'field-input');
+      i.name = name;
+      i.type = type;
+      i.value = value ?? '';
+      lab.append(i);
+      return lab;
+    };
+    form.append(
+      input('name', '姓名（可选）', p.name),
+      input('birthYear', '出生年份', p.birthYear ?? '', 'text'),
+      input('surgeryDate', 'TAVR 手术日期', p.surgeryDate ?? '', 'date'),
+      input('valveType', '瓣膜类型（可选）', p.valveType),
+    );
+    const pace = el('label', 'radio');
+    const paceBox = el('input');
+    paceBox.type = 'checkbox';
+    paceBox.name = 'pacemaker';
+    paceBox.checked = p.pacemaker === true;
+    pace.append(paceBox, document.createTextNode(' 装有起搏器'));
+    form.append(pace, input('pacemakerLowerRate', '起搏下限频率（次/分，可选）', p.pacemakerLowerRate ?? '', 'text'));
+
+    const hint = el('p', 'muted', '');
+    hint.id = 'pacemaker-hint';
+    if (p.pacemaker && p.pacemakerLowerRate) {
+      hint.textContent = `建议将心率偏低阈值设为 ${p.pacemakerLowerRate - 5}。`;
+      const apply = el('button', 'secondary', '一键应用');
+      apply.type = 'button';
+      apply.id = 'apply-pacemaker';
+      hint.append(' ', apply);
+    }
+    form.append(hint);
+
+    const save = el('button', 'primary', '保存患者信息');
+    save.type = 'submit';
+    form.append(save);
+    const err = el('p', 'error');
+    err.hidden = true;
+    err.id = 'patient-error';
+    form.append(err);
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      const birth = String(fd.get('birthYear') ?? '').trim();
+      const lower = String(fd.get('pacemakerLowerRate') ?? '').trim();
+      const next = {
+        ...current,
+        patient: {
+          ...current.patient,
+          name: String(fd.get('name') ?? '').trim().slice(0, 20),
+          birthYear: birth === '' ? null : Number(birth),
+          surgeryDate: fd.get('surgeryDate') || null,
+          valveType: String(fd.get('valveType') ?? '').trim().slice(0, 40),
+          pacemaker: fd.get('pacemaker') === 'on',
+          pacemakerLowerRate: lower === '' ? null : Number(lower),
+        },
+      };
+      const problem = patientProblem(next.patient);
+      if (problem) {
+        err.textContent = problem;
+        err.hidden = false;
+        return;
+      }
+      await commit(next);
+    });
+
+    // 一键应用：只修改数值，不改来源（FR-ALERT-05）
+    const applyBtn = hint.querySelector('#apply-pacemaker');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', async () => {
+        const next = applyPacemakerSuggestion(current);
+        const r = validateThresholds(thresholdsOnly(next));
+        if (!r.ok) {
+          showThresholdErrors(r.errors);
+          return;
+        }
+        await commit(next);
+      });
+    }
+    return [form];
+  }
+
+  /* ---- 阈值（FR-SET-03、FR-ALERT-05）---- */
+  function thresholdFields(s) {
+    const form = el('form', 'settings-form');
+    form.id = 'threshold-form';
+    const note = el('p', 'notice', '以下为通用参考值，未经医生确认。拿到医嘱后，请把对应项的来源改为"医嘱"。');
+    form.append(note);
+    for (const key of Object.keys(THRESHOLD_LABELS)) {
+      const [label, unit] = THRESHOLD_LABELS[key];
+      const row = el('div', 'threshold-row');
+      const lab = el('label', 'field');
+      lab.append(el('span', 'field-label', `${label}（${unit}）`));
+      const i = el('input', 'field-input');
+      i.name = key;
+      i.type = 'text';
+      i.inputMode = 'decimal';
+      i.value = String(s.thresholds[key].value);
+      lab.append(i);
+      row.append(lab);
+
+      const src = el('label', 'radio');
+      const sel = el('select');
+      sel.name = `source:${key}`;
+      for (const [v, t] of [['default', '通用默认'], ['doctor', '医嘱']]) {
+        const o = el('option', null, t);
+        o.value = v;
+        if (s.thresholds[key].source === v) o.selected = true;
+        sel.append(o);
+      }
+      src.append(el('span', 'field-label', '来源'), sel);
+      row.append(src);
+
+      const err = el('p', 'error');
+      err.hidden = true;
+      err.dataset.errorFor = key;
+      row.append(err);
+      form.append(row);
+    }
+    const save = el('button', 'primary', '保存阈值');
+    save.type = 'submit';
+    const restore = el('button', 'secondary', '恢复全部默认');
+    restore.type = 'button';
+    restore.id = 'restore-defaults';
+    const status = el('p', 'error');
+    status.id = 'threshold-status';
+    status.hidden = true;
+    form.append(save, restore, status);
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      clearThresholdErrors(form);
+      const values = {};
+      const thresholds = {};
+      for (const key of Object.keys(THRESHOLD_LABELS)) {
+        const raw = String(form.elements[key].value).trim().replace(/[０-９．]/g, (c) =>
+          c === '．' ? '.' : String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+        const n = raw === '' ? NaN : Number(raw);
+        values[key] = n;
+        thresholds[key] = {
+          value: n,
+          source: form.elements[`source:${key}`].value === 'doctor' ? 'doctor' : 'default',
+        };
+      }
+      const r = validateThresholds(values);
+      if (!r.ok) {
+        showThresholdErrors(r.errors, form);
+        return;
+      }
+      await commit({ ...current, thresholds });
+    });
+
+    restore.addEventListener('click', async () => {
+      await commit(restoreDefaults(current));
+    });
+    return [form];
+  }
+
+  function showThresholdErrors(errors, form = root.querySelector('#threshold-form')) {
+    const status = form.querySelector('#threshold-status');
+    for (const [key, msg] of Object.entries(errors)) {
+      const node = form.querySelector(`[data-error-for="${key}"]`);
+      if (node) {
+        node.textContent = msg;
+        node.hidden = false;
+      }
+    }
+    status.textContent = '阈值未保存：请按提示修改（设置不会部分保存）。';
+    status.hidden = false;
+  }
+
+  function clearThresholdErrors(form) {
+    form.querySelectorAll('[data-error-for]').forEach((n) => {
+      n.hidden = true;
+      n.textContent = '';
+    });
+    const status = form.querySelector('#threshold-status');
+    status.hidden = true;
+    status.textContent = '';
+  }
+
+  /* ---- 显示（FR-SET-04）：字号标准 / 大 / 特大，默认大；即时生效并保存 ---- */
+  function bindFontScale(s) {
+    const radios = root.querySelectorAll('input[name="fontScale"]');
+    radios.forEach((r) => {
+      r.checked = r.value === s.ui.fontScale;
+      r.onchange = async () => {
+        if (!r.checked) return;
+        applyFontScale(r.value);
+        await commit({ ...current, ui: { ...current.ui, fontScale: r.value } });
+      };
+    });
+  }
+
+  /* ---- 用药（FR-SET-02）：药名 + 剂量用法，可增删 ---- */
+  function medFields(s) {
+    const wrap = el('div');
+    const list = el('ul', 'med-list');
+    const render = () => {
+      list.replaceChildren(
+        ...s.medications.map((m, idx) => {
+          const li = el('li', 'med-row');
+          li.append(el('span', null, `${m.name}　${m.dosage}`));
+          const del = el('button', 'secondary small', '删除');
+          del.type = 'button';
+          del.addEventListener('click', async () => {
+            const next = { ...current, medications: current.medications.filter((_, i) => i !== idx) };
+            await commit(next);
+          });
+          li.append(del);
+          return li;
+        }),
+      );
+    };
+    render();
+    const form = el('form', 'settings-form');
+    form.id = 'med-form';
+    const name = el('input', 'field-input');
+    name.name = 'name';
+    name.placeholder = '药名';
+    const dosage = el('input', 'field-input');
+    dosage.name = 'dosage';
+    dosage.placeholder = '剂量与用法（如 100mg 每日 1 次）';
+    const add = el('button', 'primary', '+ 添加药物');
+    add.type = 'submit';
+    form.append(name, dosage, add);
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const n = name.value.trim().slice(0, 30);
+      if (!n) return;
+      const next = {
+        ...current,
+        medications: [...current.medications, { id: crypto.randomUUID(), name: n, dosage: dosage.value.trim().slice(0, 60) }],
+      };
+      await commit(next);
+    });
+    wrap.append(list, form);
+    return [wrap];
+  }
+
+  /* ---- 关于（05 §7、NFR-12）---- */
+  function aboutFields(version) {
+    return [
+      el('p', null, `版本 ${version}`),
+      el('p', null, '本应用只保存在这台手机里，不会上传到任何服务器。'),
+      el('p', null, '本应用是记录辅助工具，不是医疗器械，提示仅供参考，不能代替医生的判断。身体不适请及时就医。'),
+      el('p', 'muted', '本应用供患者本人及同住家属个人使用，不向其他患者推广。'),
+    ];
+  }
+
+  function patientProblem(p) {
+    if (p.birthYear != null && (!Number.isInteger(p.birthYear) || p.birthYear < 1900 || p.birthYear > 2100)) {
+      return '出生年份请填写 4 位数字。';
+    }
+    if (p.pacemakerLowerRate != null && (!Number.isInteger(p.pacemakerLowerRate) || p.pacemakerLowerRate < 30 || p.pacemakerLowerRate > 120)) {
+      return '起搏下限请填写 30–120 之间的整数。';
+    }
+    return null;
+  }
+
+  async function commit(next) {
+    const saved = await repo.save(next);
+    current = saved;
+    onChange(saved);
+    await render();
+  }
+
+  return { render };
+}

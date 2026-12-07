@@ -1,5 +1,6 @@
 // 编辑页（FR-RECORD-03）：预填已有值，保存时经 core/entry.js 的 prepareEdit 校验、写 lastRevision、重算预警。
 import { prepareEdit } from '../core/entry.js';
+import { DEFAULT_THRESHOLDS } from '../core/thresholds.js';
 
 const INDICATORS = ['sys', 'dia', 'hr', 'weight', 'temp'];
 
@@ -10,7 +11,7 @@ const INDICATORS = ['sys', 'dia', 'hr', 'weight', 'temp'];
  * @param {() => Date} [deps.now]
  * @param {(id: string) => void} deps.onDone  保存或取消后回到记录页
  */
-export function bindEdit({ form, records, now = () => new Date(), onDone }) {
+export function bindEdit({ form, records, now = () => new Date(), thresholds = () => DEFAULT_THRESHOLDS, onDone }) {
   const errorEl = document.getElementById('edit-error');
   const cancel = document.getElementById('edit-cancel');
   let current = null;
@@ -49,7 +50,7 @@ export function bindEdit({ form, records, now = () => new Date(), onDone }) {
 
   async function submit(raw) {
     const history = await records.listAll();
-    const result = prepareEdit(current, raw, { now: now(), history });
+    const result = prepareEdit(current, raw, { now: now(), history, thresholds: thresholds() });
     if (result.status === 'invalid') {
       errorEl.textContent = Object.values(result.errors).join(' ');
       errorEl.hidden = false;

@@ -8,6 +8,8 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // 所有用例共享同一本地服务器与同源 IndexedDB / Service Worker，串行运行以避免跨文件互相干扰
+  workers: 1,
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,

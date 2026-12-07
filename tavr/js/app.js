@@ -1,25 +1,31 @@
-// 启动：打开数据库、申请持久存储、绑定各页面、路由、注册 Service Worker（04 §4.2）。
+// 启动：打开数据库、加载设置、绑定各页面与横幅、路由、注册 Service Worker（04 §4.2）。
 import { DB_NAME, openDb } from './store/db.js';
 import { createRecordsRepo } from './store/records.js';
 import { createMetaRepo } from './store/meta.js';
-import { requestPersistence } from './store/persist.js';
+import { createSettingsRepo } from './store/settings.js';
+import { requestPersistence, persistenceLabel } from './store/persist.js';
 import { bindEntry } from './ui/entry.js';
 import { renderRecords } from './ui/records-list.js';
 import { bindEdit } from './ui/edit.js';
 import { bindSettings } from './ui/settings.js';
+import { bindSettingsPage, applyFontScale } from './ui/settings-page.js';
+import { bindBanners } from './ui/banners.js';
 import { parseRoute, showRoute } from './router.js';
 import { todayPeriods } from './core/status.js';
+import { thresholdsOnly, normalizeSettings } from './core/settings.js';
 import { VERSION } from '../version.js';
 
 async function start() {
   const db = await openDb(indexedDB, DB_NAME);
   const store = createRecordsRepo(db);
   const meta = createMetaRepo(db);
+  const settingsRepo = createSettingsRepo(db);
 
   // 记录写入后标记"上次备份后有变化"（03 §4）。UI 只通过 records 接口写入，不直接碰 meta。
   const records = {
     listAll: () => store.listAll(),
     get: (id) => store.get(id),
+    count: async () => (await store.listAll()).length,
     put: async (r) => {
       await store.put(r);
       await meta.markChanged();
@@ -28,6 +34,14 @@ async function start() {
       await store.delete(id);
       await meta.markChanged();
     },
+  };
+
+  // 阈值缓存：录入与编辑必须使用已保存的设置，而不是默认值（FR-ALERT-05）
+  let settingsCache = await settingsRepo.load();
+  applyFontScale(settingsCache.ui.fontScale);
+  const thresholds = () => thresholdsOnly(settingsCache);
+  const onSettingsChange = (s) => {
+    settingsCache = normalizeSettings(s);
   };
 
   const listEl = document.getElementById('records');
@@ -48,28 +62,54 @@ async function start() {
     const p = todayPeriods(all, new Date());
     const mark = (on) => (on ? '✓' : '○');
     todayEl.textContent = `今天：早 ${mark(p.morning)}　午 ${mark(p.noon)}　晚 ${mark(p.evening)}`;
+    if (banners) banners.refresh();
   };
 
   bindEntry({
     form: document.getElementById('entry-form'),
     records,
+    thresholds,
     onSaved: refreshAll,
   });
 
   const edit = bindEdit({
     form: document.getElementById('edit-form'),
     records,
+    thresholds,
     onDone: () => {
       location.hash = '#/records';
     },
   });
 
-  const settings = bindSettings({
+  // 设置页：患者信息、用药、阈值、显示、版本/存储（迭代 4）
+  const settingsPage = bindSettingsPage({
+    root: document.getElementById('page-settings'),
+    settings: settingsRepo,
+    onChange: onSettingsChange,
+    appVersion: VERSION,
+    recordCount: () => records.count(),
+    lastBackupAt: () => meta.get('lastBackupAt'),
+    persistLabel: async () => persistenceLabel(await requestPersistence()),
+  });
+
+  // 备份导出（迭代 3）：表单位于设置页内，逻辑保持不变
+  const backup = bindSettings({
     form: document.getElementById('backup-form'),
     records,
     meta,
     persistState: () => requestPersistence(),
     appVersion: VERSION,
+    onExported: () => settingsPage.render(),
+  });
+
+  let banners = null;
+  banners = bindBanners({
+    root: document.getElementById('banner'),
+    records,
+    meta,
+    goto: () => {
+      location.hash = '#/settings';
+    },
   });
 
   await refreshAll();
@@ -79,7 +119,10 @@ async function start() {
     showRoute(name);
     if (name === 'edit' && id) await edit.open(id);
     if (name === 'records') await refreshAll();
-    if (name === 'settings') await settings.refresh();
+    if (name === 'settings') {
+      await settingsPage.render();
+      await backup.refresh();
+    }
   };
   window.addEventListener('hashchange', route);
   if (!location.hash) location.hash = '#/entry';

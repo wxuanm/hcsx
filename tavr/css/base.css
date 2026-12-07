@@ -315,3 +315,49 @@ a:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---- 迭代 4：首页横幅（05 §8）、设置页（05 §7）、字号档（FR-SET-04）---- */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  border: 2px solid #B58900;
+}
+.banner[hidden] { display: none; }
+.banner-text { margin: 0; flex: 1 1 200px; font-weight: 600; }
+.banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.banner-actions .small { min-height: 48px; padding: 6px 12px; font-size: 18px; width: auto; }
+
+.settings-form { margin-top: 8px; }
+.threshold-row { padding: 8px 0 12px; border-bottom: 1px solid var(--line); }
+.med-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.med-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.small { min-height: 48px !important; width: auto !important; padding: 6px 14px !important; font-size: 18px !important; }
+.detail-fields { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0; }
+.detail-fields dt { color: var(--text-2); }
+.detail-fields dd { margin: 0; }
+.record-detail { margin-top: 8px; padding: 12px; background: #FAFAF8; border-radius: 8px; }
+.record-detail[hidden] { display: none; }
+.detail-alerts { padding-left: 20px; }
+.detail-alerts li { margin-bottom: 6px; }
+.detail-alerts li.level-urgent { color: var(--urgent-bg); font-weight: 600; }
+.detail-alerts li.level-contact { color: var(--contact-text); }
+.detail-alerts li.level-notice { color: var(--notice-text); }
+.record-actions { display: flex; gap: 8px; margin-top: 12px; }
+.badge.edited { color: var(--text-2); background: #EEEEEA; }
+.day-heading { font-weight: 700; margin: 16px 0 4px; list-style: none; color: var(--text-2); }
+.revision { margin-top: 8px; }
+.revision-value { margin: 4px 0 0; padding: 8px; background: #fff; border-radius: 6px; }
+
+/* 字号档（FR-SET-04）：标准 18px / 大 20px（默认）/ 特大 24px，作为根字号 */
+:root[data-font="normal"] body { font-size: 18px; }
+:root[data-font="xlarge"] body { font-size: 24px; }
+:root[data-font="xlarge"] .field-input { font-size: 26px; }
+:root[data-font="xlarge"] .chip { font-size: 20px; }
