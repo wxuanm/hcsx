@@ -21,6 +21,8 @@ import { VERSION } from '../version.js';
 import { bindOnboarding } from './ui/onboarding.js';
 
 async function start() {
+  // 模块已执行的标记（供 E2E 判断事件派发是否落在"模块执行之前"的竞争窗口内；无业务作用）
+  window.__appModuleStarted = true;
   const db = await openDb(indexedDB, DB_NAME);
   const store = createRecordsRepo(db);
   const meta = createMetaRepo(db);

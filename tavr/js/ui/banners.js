@@ -1,6 +1,7 @@
 // 首页横幅（05 §8）。同时最多 1 条；优先级由 core/banners.js 决定。
 // 更新提示：检测到 waiting 的 Service Worker 时显示"有更新，点击刷新"，不自动刷新（FR-PWA-05）。
 import { pickBanner, backupReminder } from '../core/banners.js';
+import { createInstallCapture } from '../core/install-capture.js';
 
 const TEXT = {
   wechat: '请点右上角 ··· → 在浏览器打开，以便正常使用本应用。',
@@ -18,21 +19,39 @@ const TEXT = {
  * @param {() => Promise<ServiceWorkerRegistration|null>} [deps.getRegistration]
  * @param {(page: string) => void} deps.goto       跳转到设置页（备份）
  */
+/** 只读查看是否有待用的安装事件：订阅一次（已有事件则同步回调），随即退订，不取走事件 */
+function peekPrompt(capture) {
+  let got = null;
+  const off = capture.subscribe((e) => {
+    got = e;
+  });
+  off();
+  return got;
+}
+
 export function bindBanners({ root, records, meta, now = () => new Date(), getRegistration, goto }) {
   let waitingWorker = null;
-  let installPrompt = null;
+  // 安装事件由早期脚本（js/install-early.js）捕获并交给这里接管，早期事件不会丢失（移动端）。
+  const capture = createInstallCapture();
+  const early = window.__tavrInstall;
+  if (early && typeof early.adopt === 'function') {
+    early.adopt(capture);
+  } else {
+    // 回退：早期脚本未加载时，由本模块直接监听（否则安装能力依赖单一脚本）
+    window.__tavrInstall = { capture: (e) => capture.capture(e), adopt: () => {} };
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      capture.capture(e);
+    });
+  }
+  // 有待用事件（包括早期事件与之后到达的事件）时刷新横幅
+  capture.subscribe(() => refresh());
 
   const env = {
     wechat: () => /MicroMessenger/i.test(navigator.userAgent),
     standalone: () =>
       window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true,
   };
-
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    installPrompt = e;
-    refresh();
-  });
 
   async function computeKind() {
     const all = await records.listAll();
@@ -72,7 +91,7 @@ export function bindBanners({ root, records, meta, now = () => new Date(), getRe
     } else if (choice.kind === 'backup') {
       actions.append(button('去备份', () => goto('settings')), button('稍后提醒', snoozeBackup, 'secondary'));
     } else if (choice.kind === 'install') {
-      if (installPrompt) actions.append(button('安装', triggerInstall));
+      if (peekPrompt(capture)) actions.append(button('安装', triggerInstall));
       actions.append(button('关闭', dismissInstall, 'secondary'));
     }
     if (actions.childNodes.length > 0) root.append(actions);
@@ -103,9 +122,8 @@ export function bindBanners({ root, records, meta, now = () => new Date(), getRe
   // 点"安装"只调起浏览器的安装对话框，不记为"关闭"（FR-PWA-04 只规定关闭后 7 天再提示）。
   // 安装结果由 appinstalled 事件与 standalone 判定决定，见下方。
   async function triggerInstall() {
-    if (!installPrompt) return;
-    const p = installPrompt;
-    installPrompt = null;
+    const p = capture.take();
+    if (!p) return;
     try {
       await p.prompt();
     } catch {
@@ -117,7 +135,7 @@ export function bindBanners({ root, records, meta, now = () => new Date(), getRe
   // 安装成功：浏览器会派发 appinstalled。这里只刷新横幅；不写入"关闭"标记，
   // 以免卸载后提示被永久压制（卸载后 standalone 为假，只要用户没主动关闭，提示应重新出现）。
   window.addEventListener('appinstalled', () => {
-    installPrompt = null;
+    capture.take();
     refresh();
   });
 

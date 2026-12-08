@@ -1,11 +1,13 @@
 // Service Worker（04 §5）：预缓存全部应用文件；只处理同源 /tavr/ 下的 GET 请求（SEC-10）。
 // 版本号与 version.js 一致（T-PWA-02）；修改版本时两处都要改。
-const VERSION = '0.7.1';
+const VERSION = '0.7.2';
 const CACHE = `tavr-v${VERSION}`;
 
 // 应用文件清单（手工维护；T-PWA-01 会与 tavr/ 目录比对）
 const PRECACHE = [
   './',
+  './js/core/install-capture.js',
+  './js/install-early.js',
   './css/base.css',
   './icons/icon-192.png',
   './icons/icon-512.png',
