@@ -361,3 +361,47 @@ a:focus-visible,
 :root[data-font="xlarge"] body { font-size: 24px; }
 :root[data-font="xlarge"] .field-input { font-size: 26px; }
 :root[data-font="xlarge"] .chip { font-size: 20px; }
+
+/* ---- 迭代 6：趋势图（05 §4）、汇总页（05 §6）、打印（05 §6、FR-REPORT-07）---- */
+.chart-card h2 { margin-bottom: 4px; }
+.chart-card svg { display: block; width: 100%; height: auto; margin: 8px 0; overflow: visible; }
+.chart-card .tick { font-size: 12px; fill: var(--text-2); }
+.chart-card .ref-band { fill: var(--ok); opacity: 0.12; }
+.chart-card .series { stroke: var(--primary); stroke-width: 2; }
+.chart-card .series-dia { stroke: #7A5AA6; }
+.chart-card .series-temp, .chart-card .series-hr, .chart-card .series-weight { stroke: var(--primary); }
+.chart-card .dot { fill: var(--primary); }
+.chart-card .flag { fill: var(--urgent-bg); stroke: #fff; stroke-width: 1; }
+.weight-flag { color: var(--contact-text); font-weight: 700; }
+
+.thumb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.thumb-grid .card { margin: 0; padding: 8px; }
+.thumb-grid h2 { font-size: 18px; }
+.thumb-grid svg { max-width: 100%; }
+
+.table-wrap { overflow-x: auto; }
+.report-table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.report-table th, .report-table td { border: 1px solid var(--line); padding: 6px 6px; text-align: left; vertical-align: top; }
+.report-table th { background: #F2F1ED; font-weight: 700; }
+.report-head p { margin: 2px 0; font-size: 17px; }
+.footer-note { font-size: 15px; color: var(--text-2); margin-top: 12px; }
+.attention ul { padding-left: 20px; font-size: 17px; }
+.print-only { display: none; }
+
+/* 打印（A4 纵向，12mm 边距，10.5pt；隐藏导航、横幅、按钮与输入框；表格与图不跨页断开） */
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body { background: #fff; color: #000; font-size: 10.5pt; }
+  .bottom-nav, .top-sos, #banner, .no-print, button, .urgent, .page:not(#page-report) { display: none !important; }
+  #page-report { display: block !important; }
+  .wrap { max-width: none; padding: 0; }
+  .card { box-shadow: none; border: none; padding: 0; margin: 0 0 6px; }
+  .report-table, .chart-card, .thumb-grid, .report-head, .attention { break-inside: avoid; }
+  .report-table th, .report-table td { border: 0.5pt solid #444; }
+  .thumb-grid { grid-template-columns: repeat(2, 1fr); }
+  .print-only { display: block; white-space: pre-wrap; margin-top: 8px; }
+  #questions { display: none; }
+}
+.chart-legend { font-size: 16px; margin: 0 0 4px; }
+.legend-band::before { content: ""; display: inline-block; width: 14px; height: 10px; background: var(--ok); opacity: 0.25; margin-right: 6px; vertical-align: middle; }
+.legend-flag { color: var(--urgent-bg); font-weight: 700; }

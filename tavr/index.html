@@ -137,6 +137,40 @@
     </section>
   </section>
 
+  <!-- 趋势页 #/trend（FR-TREND-01~04） -->
+  <section id="page-trend" class="page" hidden aria-labelledby="trend-title">
+    <h1 id="trend-title" class="sr-only">趋势</h1>
+    <div class="card">
+      <div class="radio-row" role="radiogroup" aria-label="时间范围">
+        <label class="radio"><input type="radio" name="span" value="7d" checked> 7 天</label>
+        <label class="radio"><input type="radio" name="span" value="30d"> 30 天</label>
+        <label class="radio"><input type="radio" name="span" value="all"> 全部</label>
+      </div>
+    </div>
+    <p id="trend-empty" class="card muted" hidden>还没有记录</p>
+    <div id="trend-charts"></div>
+  </section>
+
+  <!-- 汇总页 #/report（FR-REPORT-01~11，05 §6） -->
+  <section id="page-report" class="page" hidden aria-labelledby="report-title">
+    <h1 id="report-title" class="sr-only">就诊汇总</h1>
+    <div class="card no-print">
+      <div class="radio-row" role="radiogroup" aria-label="报告范围">
+        <label class="radio"><input type="radio" name="reportRange" value="default" checked> 默认范围</label>
+        <label class="radio"><input type="radio" name="reportRange" value="7"> 最近 7 天</label>
+        <label class="radio"><input type="radio" name="reportRange" value="14"> 最近 14 天</label>
+        <label class="radio"><input type="radio" name="reportRange" value="30"> 最近 30 天</label>
+      </div>
+      <button type="button" id="print-report" class="primary">打印 / 存为 PDF</button>
+    </div>
+    <div id="report" class="card report-body"></div>
+    <label class="card no-print">
+      <span class="field-label">想问医生的问题（屏幕可编辑，打印时显示）</span>
+      <textarea id="questions" class="field-input" rows="4" maxlength="500"></textarea>
+    </label>
+    <div id="report-questions-print" class="print-only"></div>
+  </section>
+
   <!-- 记录页 #/records：列表、展开、编辑、删除（FR-RECORD-01/03/04） -->
   <section id="page-records" class="page" hidden aria-labelledby="records-title">
     <h1 id="records-title" class="sr-only">记录</h1>
@@ -261,7 +295,9 @@
 
 <nav class="bottom-nav" aria-label="主导航">
   <a href="#/entry" data-route="entry">录入</a>
+  <a href="#/trend" data-route="trend">趋势</a>
   <a href="#/records" data-route="records">记录</a>
+  <a href="#/report" data-route="report">汇总</a>
   <a href="#/settings" data-route="settings">设置</a>
 </nav>
 

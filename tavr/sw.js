@@ -1,13 +1,15 @@
 // Service Worker（04 §5）：预缓存全部应用文件；只处理同源 /tavr/ 下的 GET 请求（SEC-10）。
 // 版本号与 version.js 一致（T-PWA-02）；修改版本时两处都要改。
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const CACHE = `tavr-v${VERSION}`;
 
 // 应用文件清单（手工维护；T-PWA-01 会与 tavr/ 目录比对）
 const PRECACHE = [
   './',
-  './js/store/import.js',
-  './js/ui/import-page.js',
+  './js/core/chart.js',
+  './js/core/stats.js',
+  './js/ui/report.js',
+  './js/ui/trend.js',
   './css/base.css',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -26,6 +28,7 @@ const PRECACHE = [
   './js/router.js',
   './js/store/backup-export.js',
   './js/store/db.js',
+  './js/store/import.js',
   './js/store/meta.js',
   './js/store/persist.js',
   './js/store/records.js',
@@ -33,6 +36,7 @@ const PRECACHE = [
   './js/ui/banners.js',
   './js/ui/edit.js',
   './js/ui/entry.js',
+  './js/ui/import-page.js',
   './js/ui/records-list.js',
   './js/ui/result.js',
   './js/ui/settings-page.js',

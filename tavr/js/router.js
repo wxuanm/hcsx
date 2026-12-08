@@ -1,6 +1,6 @@
 // hash 路由（05 §2）：#/entry（默认）、#/records、#/records/<id>/edit、#/settings。
 // 其余路由（#/trend、#/report）在后续迭代加入。
-const PAGES = ['entry', 'records', 'edit', 'settings'];
+const PAGES = ['entry', 'trend', 'records', 'edit', 'report', 'settings'];
 
 /** 解析 hash → { route, id }；未知路由回落到 entry */
 export function parseRoute(hash) {

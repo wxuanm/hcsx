@@ -10,6 +10,8 @@ import { bindEdit } from './ui/edit.js';
 import { bindSettings } from './ui/settings.js';
 import { bindSettingsPage, applyFontScale } from './ui/settings-page.js';
 import { bindBanners } from './ui/banners.js';
+import { bindTrend } from './ui/trend.js';
+import { bindReport } from './ui/report.js';
 import { bindImportPage } from './ui/import-page.js';
 import { applyImport, resetAll } from './store/import.js';
 import { parseRoute, showRoute } from './router.js';
@@ -133,6 +135,19 @@ async function start() {
     },
   });
 
+  // 趋势与汇总（迭代 6）：数值由 core 计算，页面只渲染
+  const trend = bindTrend({
+    root: document.getElementById('page-trend'),
+    listRecords: () => records.listAll(),
+    thresholds,
+  });
+  const report = bindReport({
+    root: document.getElementById('page-report'),
+    listRecords: () => records.listAll(),
+    loadSettings: () => settingsRepo.load(),
+    thresholds,
+  });
+
   await refreshAll();
 
   const route = async () => {
@@ -140,6 +155,8 @@ async function start() {
     showRoute(name);
     if (name === 'edit' && id) await edit.open(id);
     if (name === 'records') await refreshAll();
+    if (name === 'trend') await trend.render();
+    if (name === 'report') await report.render();
     if (name === 'settings') {
       await settingsPage.render();
       await backup.refresh();
