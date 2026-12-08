@@ -11,6 +11,8 @@ import {
   ageOf,
 } from '../../tavr/js/core/dates.js';
 
+import { onboardingDue, postOpLine } from '../../tavr/js/core/onboarding.js';
+
 const IS_SHANGHAI = process.env.TZ === 'Asia/Shanghai';
 
 test('T-DATE-01 时段边界：04:00 早，11:59 早，12:00 午，17:59 午，18:00 晚，03:59 晚', () => {
@@ -74,4 +76,25 @@ test('shiftDateKey 跨月、跨年、向前回退', () => {
   assert.equal(shiftDateKey('2026-12-31', 1), '2027-01-01');
   assert.equal(shiftDateKey('2026-03-01', -1), '2026-02-28');
   assert.equal(shiftDateKey('2026-12-07', -3), '2026-12-04');
+});
+
+test('T-DATE-03 术后天数用于录入页：未设置手术日期 → null（不显示）', () => {
+  assert.equal(postOpDay(null, '2026-12-08'), null);
+});
+
+
+test('首次引导卡：从未关闭过 → 显示；点过 [以后再说] 或 [去填写] 后 → 不再显示', () => {
+  assert.equal(onboardingDue({ seenAt: null }), true);
+  assert.equal(onboardingDue({ seenAt: '2026-12-08T09:00:00+08:00' }), false);
+});
+
+test('首次引导卡：已填写手术日期时不需要提示', () => {
+  assert.equal(onboardingDue({ seenAt: null, surgeryDate: '2026-11-20' }), false);
+});
+
+test('术后天数行：未设置 → null；设置后 → "术后第 N 天"（手术当天为第 0 天）', () => {
+  const today = new Date(2026, 11, 8, 9, 0);
+  assert.equal(postOpLine({ surgeryDate: null, today }), null);
+  assert.equal(postOpLine({ surgeryDate: '2026-11-20', today }), '术后第 18 天');
+  assert.equal(postOpLine({ surgeryDate: '2026-12-08', today }), '术后第 0 天');
 });

@@ -18,6 +18,7 @@ import { parseRoute, showRoute } from './router.js';
 import { todayPeriods } from './core/status.js';
 import { thresholdsOnly, normalizeSettings } from './core/settings.js';
 import { VERSION } from '../version.js';
+import { bindOnboarding } from './ui/onboarding.js';
 
 async function start() {
   const db = await openDb(indexedDB, DB_NAME);
@@ -67,7 +68,17 @@ async function start() {
     const mark = (on) => (on ? '✓' : '○');
     todayEl.textContent = `今天：早 ${mark(p.morning)}　午 ${mark(p.noon)}　晚 ${mark(p.evening)}`;
     if (banners) banners.refresh();
+    if (onboarding) await onboarding.refresh();
   };
+
+  // 首次使用引导与"术后第 N 天"（迭代 7，05 §9）
+  const onboarding = bindOnboarding({
+    meta,
+    surgeryDate: async () => settingsCache.patient.surgeryDate ?? null,
+    goSettings: () => {
+      location.hash = '#/settings';
+    },
+  });
 
   bindEntry({
     form: document.getElementById('entry-form'),
@@ -154,7 +165,8 @@ async function start() {
     const { route: name, id } = parseRoute(location.hash);
     showRoute(name);
     if (name === 'edit' && id) await edit.open(id);
-    if (name === 'records') await refreshAll();
+    // 录入页每次进入时刷新：术后天数与首次引导依赖设置，可能在别处被修改（05 §9）
+    if (name === 'entry' || name === 'records') await refreshAll();
     if (name === 'trend') await trend.render();
     if (name === 'report') await report.render();
     if (name === 'settings') {

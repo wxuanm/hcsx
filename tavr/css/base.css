@@ -405,3 +405,8 @@ a:focus-visible,
 .chart-legend { font-size: 16px; margin: 0 0 4px; }
 .legend-band::before { content: ""; display: inline-block; width: 14px; height: 10px; background: var(--ok); opacity: 0.25; margin-right: 6px; vertical-align: middle; }
 .legend-flag { color: var(--urgent-bg); font-weight: 700; }
+
+/* 首次使用引导卡（05 §9） */
+.onboard { border: 2px solid var(--primary); background: #E8F1FA; }
+.onboard p { margin: 0 0 8px; font-weight: 600; }
+.onboard[hidden] { display: none; }

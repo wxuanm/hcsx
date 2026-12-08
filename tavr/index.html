@@ -21,6 +21,14 @@
   <section id="page-entry" class="page" aria-labelledby="entry-title">
     <h1 id="entry-title" class="sr-only">录入</h1>
     <p class="notice">本应用是记录辅助工具，不是医疗器械，不能代替医生判断。身体不适请及时就医。</p>
+    <div id="onboard" class="card onboard" role="region" aria-label="首次使用提示" hidden>
+      <p>建议先到设置页填写手术日期和用药。</p>
+      <div class="panel-actions">
+        <button type="button" id="onboard-go" class="primary">去填写</button>
+        <button type="button" id="onboard-later" class="secondary">以后再说</button>
+      </div>
+    </div>
+    <p id="post-op-day" class="card muted" hidden></p>
     <p id="today-status" class="card today" aria-live="polite">今天：早 ○　午 ○　晚 ○</p>
 
     <form id="entry-form" class="card" novalidate>
