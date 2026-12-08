@@ -55,3 +55,14 @@ test('T-STAT-02~04 首页状态在迭代 4 中仍然通过（回归）', () => {
   const alerts = statusAlerts([rec(toLocalIso(new Date(NOW.getTime() - 48 * 3600_000)))], NOW);
   assert.equal(alerts[0].ruleId, 'AR-STAT-01');
 });
+
+test('安装引导：用户点"安装"（未关闭）不压制提示（FR-PWA-04 只规定"关闭"后 7 天）', () => {
+  // installDismissedAt 仅由"关闭"写入；点"安装"不写入，因此 null → 仍显示
+  const r = pickBanner({ wechat: false, updateReady: false, backupDue: false, installPrompt: true, installDismissedAt: null, now: new Date() });
+  assert.equal(r.kind, 'install');
+});
+
+test('安装引导：已安装（appinstalled 记录）且当前 standalone → 不显示', () => {
+  const r = pickBanner({ wechat: false, updateReady: false, backupDue: false, installPrompt: false, now: new Date() });
+  assert.equal(r, null);
+});

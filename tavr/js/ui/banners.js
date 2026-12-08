@@ -100,12 +100,26 @@ export function bindBanners({ root, records, meta, now = () => new Date(), getRe
     refresh();
   }
 
+  // 点"安装"只调起浏览器的安装对话框，不记为"关闭"（FR-PWA-04 只规定关闭后 7 天再提示）。
+  // 安装结果由 appinstalled 事件与 standalone 判定决定，见下方。
   async function triggerInstall() {
     if (!installPrompt) return;
-    installPrompt.prompt();
+    const p = installPrompt;
     installPrompt = null;
-    await dismissInstall();
+    try {
+      await p.prompt();
+    } catch {
+      // 用户或浏览器取消：不写入任何记录，下次仍可提示
+    }
+    refresh();
   }
+
+  // 安装成功：浏览器会派发 appinstalled。这里只刷新横幅；不写入"关闭"标记，
+  // 以免卸载后提示被永久压制（卸载后 standalone 为假，只要用户没主动关闭，提示应重新出现）。
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    refresh();
+  });
 
   // 注册监听：检测 waiting 的新版本（不自动 skipWaiting）
   async function watchUpdates() {
