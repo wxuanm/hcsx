@@ -35,14 +35,11 @@
       <fieldset class="group time-block">
         <legend id="time-title">测量时间</legend>
         <input name="measuredAt" class="field-input" type="datetime-local" aria-labelledby="time-title">
-        <div class="period-line">
-          <label id="period-title" class="field-label" for="period-select">记为</label>
-          <select id="period-select" name="period" class="field-input">
-            <option value="morning">早上</option>
-            <option value="noon">中午</option>
-            <option value="evening">晚上</option>
-          </select>
-        </div>
+        <select id="period-select" name="period" class="field-input period-select" aria-label="时段">
+          <option value="morning">早上</option>
+          <option value="noon">中午</option>
+          <option value="evening">晚上</option>
+        </select>
       </fieldset>
 
       <fieldset class="group">

@@ -72,12 +72,11 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 
 .group { border: none; padding: 0; margin: 0 0 16px; min-width: 0; }
 .group legend { font-size: 20px; font-weight: 600; padding: 0; margin-bottom: 8px; }
-/* 录入页测量时间块：时间框 + "记为"时段选择框（含记录状态），与下方测量数值用分隔线隔开（05 §3） */
+/* 录入页测量时间块：时间框 + 时段选择框（含记录状态），上下排列、等宽，与下方测量数值用分隔线隔开（05 §3） */
 .time-block { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .time-block > .field-input { margin-bottom: 8px; }
-.period-line { display: flex; align-items: center; gap: 12px; }
-.period-line > .field-label { margin: 0; flex: none; }
-.period-line > select.field-input { flex: 1; min-width: 0; min-height: 56px; font-size: 20px; }
+.time-block > .field-input:last-child { margin-bottom: 0; }
+.period-select { min-height: 56px; font-size: 20px; }
 
 .grid-2 {
   display: grid;
@@ -104,6 +103,22 @@ textarea.field-input {
   border-radius: 8px;
 }
 textarea.field-input { min-height: 96px; }
+/* 整宽输入控件等宽（05 §3）：日期框与 textarea 在部分移动端浏览器按内容 / cols 定最小宽度，
+   不随 width:100% 撑满，故禁止最小宽度 */
+input.field-input[type="datetime-local"],
+input.field-input[type="date"],
+textarea.field-input { min-width: 0; }
+textarea.field-input { resize: vertical; }
+/* iOS Safari：原生日期框不接受 width:100%，须去掉原生外观（只对 iOS 生效，安卓保留日历图标） */
+@supports (-webkit-touch-callout: none) {
+  input.field-input[type="datetime-local"],
+  input.field-input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+  }
+  input.field-input::-webkit-date-and-time-value { text-align: left; }
+}
 
 input:focus-visible,
 textarea:focus-visible,

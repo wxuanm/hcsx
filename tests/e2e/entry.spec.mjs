@@ -133,7 +133,7 @@ test('T-E2E-20 特大字号（24px）+ 360px 宽：录入页无横向滚动；�
   await expect(page.locator('#emergency-inline').getByRole('link', { name: '拨打 120' })).toBeVisible();
 });
 
-const periodSelect = (page) => page.getByRole('combobox', { name: '记为', exact: true });
+const periodSelect = (page) => page.getByRole('combobox', { name: '时段', exact: true });
 const curPeriod = () => {
   const h = new Date().getHours();
   return h >= 4 && h < 12 ? ['morning', '早上'] : h >= 12 && h < 18 ? ['noon', '中午'] : ['evening', '晚上'];
@@ -150,11 +150,11 @@ test('T-E2E-21b 时段可手动修改：选"晚上"后保存，记录时段为�
   await expect(page.locator('#records .record').first()).toContainText('（晚）');
 });
 
-test('T-E2E-24 时段选择框"记为"：选项含时段与今天的记录情况；保存后当前时段变为"今天已记 1 次"；无"今天已记录"概览行', async ({ page }) => {
+test('T-E2E-24 时段选择框（无可见标签）：选项含时段与今天的记录情况；保存后当前时段变为"今天已记 1 次"；无"今天已记录"概览行', async ({ page }) => {
   await page.goto('/tavr/');
   const select = periodSelect(page);
   await expect(select).toBeVisible();
-  await expect(page.locator('#period-title')).toHaveText('记为');
+  await expect(page.locator('#page-entry')).not.toContainText('记为');
   const [value, name] = curPeriod();
   await expect(select).toHaveValue(value);
   await expect(select.locator('option')).toHaveText(['早上 · 今天还没记', '中午 · 今天还没记', '晚上 · 今天还没记']);
@@ -180,7 +180,7 @@ test('T-E2E-25 录入页血压标签为高压/低压；症状名称通俗（眼�
   }
 });
 
-test('T-E2E-26 测量时间预填当前时间，可改；"记为"在测量时间块内；改为昨天时选项显示昨天的记录情况', async ({ page }) => {
+test('T-E2E-26 测量时间预填当前时间，可改；时段选择框在测量时间块内；改为昨天时选项显示昨天的记录情况', async ({ page }) => {
   await page.goto('/tavr/');
   const input = field(page, '测量时间');
   const diffMin = async () => {
@@ -192,7 +192,7 @@ test('T-E2E-26 测量时间预填当前时间，可改；"记为"在测量时间
   expect(await diffMin()).toBeLessThanOrEqual(1);
 
   const block = page.getByRole('group', { name: '测量时间' });
-  await expect(block.getByRole('combobox', { name: '记为', exact: true })).toBeVisible();
+  await expect(block.getByRole('combobox', { name: '时段', exact: true })).toBeVisible();
 
   const y = new Date(Date.now() - 86_400_000);
   const pad = (n) => String(n).padStart(2, '0');
@@ -215,16 +215,20 @@ test('T-E2E-26 测量时间预填当前时间，可改；"记为"在测量时间
   await expect(page.locator('#records .record').first()).toContainText(`${yKey} 08:00（早）`);
 });
 
-test('T-E2E-26 测量时间块紧凑：高度 ≤ 200px，"记为"与选择框同一行，无"自动判定"说明行', async ({ page }) => {
+test('T-E2E-26 测量时间块紧凑：高度 ≤ 200px；时间框、时段选择框、备注框等宽对齐；无"自动判定"说明行', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
   await page.goto('/tavr/');
   await expect(field(page, '测量时间')).toHaveValue(/T\d{2}:\d{2}$/);
   const block = page.locator('.time-block');
   const box = await block.boundingBox();
   expect(box.height).toBeLessThanOrEqual(200);
-  const title = await page.locator('#period-title').boundingBox();
+  const time = await field(page, '测量时间').boundingBox();
   const select = await periodSelect(page).boundingBox();
-  expect(Math.abs((title.y + title.height / 2) - (select.y + select.height / 2))).toBeLessThanOrEqual(12);
+  const note = await page.locator('#entry-form textarea[name="note"]').boundingBox();
+  for (const b of [select, note]) {
+    expect(Math.abs(b.x - time.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.width - time.width)).toBeLessThanOrEqual(1);
+  }
   expect(select.height).toBeGreaterThanOrEqual(48);
   await expect(block).not.toContainText('自动判定');
 });
