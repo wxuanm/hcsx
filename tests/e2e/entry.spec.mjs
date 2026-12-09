@@ -9,8 +9,8 @@ const urgent = (page) => page.getByRole('alertdialog', { name: '紧急提示' })
 
 test('T-E2E-01 录入四项未超出提示范围的值 → 保存 → 结果卡 → 知道了 → 表单清空、记录页出现该条', async ({ page }) => {
   await page.goto('/tavr/');
-  await field(page, '收缩压（mmHg）').fill('１２６');
-  await field(page, '舒张压（mmHg）').fill('78');
+  await field(page, '高压（收缩压，mmHg）').fill('１２６');
+  await field(page, '低压（舒张压，mmHg）').fill('78');
   await field(page, '心率（次/分）').fill('72');
   await field(page, '体重（kg）').fill('61.4');
   await field(page, '体温（℃）').fill('36.6');
@@ -19,7 +19,7 @@ test('T-E2E-01 录入四项未超出提示范围的值 → 保存 → 结果卡 
   await expect(resultCard(page)).toContainText('各项未超出提示范围');
   await resultCard(page).getByRole('button', { name: '知道了' }).click();
   await expect(resultCard(page)).toBeHidden();
-  await expect(field(page, '收缩压（mmHg）')).toHaveValue('');
+  await expect(field(page, '高压（收缩压，mmHg）')).toHaveValue('');
 
   await page.getByRole('link', { name: '记录' }).click();
   await expect(page.locator('#records .record').first()).toContainText('血压 126/78');
@@ -41,7 +41,7 @@ test('T-E2E-02 心率 38 → 全屏紧急提示含 tel:120 → 点"我知道了"
 
 test('T-E2E-03 收缩压 300 → 提示"请检查数值"与确认面板；去修改 → 未保存；确认无误 → 保存并触发 AR-BP-01', async ({ page }) => {
   await page.goto('/tavr/');
-  await field(page, '收缩压（mmHg）').fill('300');
+  await field(page, '高压（收缩压，mmHg）').fill('300');
   await save(page).click();
 
   const panel = page.getByRole('region', { name: '请检查数值' });
@@ -76,14 +76,14 @@ test('T-E2E-14 选中胸痛/胸闷 → 症状区下方立即出现红色 [拨打
 test('T-E2E-15 选中"今日无以上不适" → 其他症状被禁用；再选任一其他症状 → "今日无以上不适"自动取消', async ({ page }) => {
   await page.goto('/tavr/');
   await symptom(page, '今日无以上不适').check();
-  await expect(symptom(page, '头晕/黑矇')).toBeDisabled();
+  await expect(symptom(page, '头晕/眼前发黑')).toBeDisabled();
   await symptom(page, '今日无以上不适').uncheck();
-  await expect(symptom(page, '头晕/黑矇')).toBeEnabled();
+  await expect(symptom(page, '头晕/眼前发黑')).toBeEnabled();
   // 其他症状可选后，再选"今日无以上不适"：其他症状被清空并重新禁用（05 §3）
-  await symptom(page, '头晕/黑矇').check();
+  await symptom(page, '头晕/眼前发黑').check();
   await symptom(page, '今日无以上不适').check();
-  await expect(symptom(page, '头晕/黑矇')).not.toBeChecked();
-  await expect(symptom(page, '头晕/黑矇')).toBeDisabled();
+  await expect(symptom(page, '头晕/眼前发黑')).not.toBeChecked();
+  await expect(symptom(page, '头晕/眼前发黑')).toBeDisabled();
 });
 
 test('T-E2E-16 只勾选头晕、不填指标 → 保存成功；未勾选且未填指标 → 保存被阻止并提示', async ({ page }) => {
@@ -92,7 +92,7 @@ test('T-E2E-16 只勾选头晕、不填指标 → 保存成功；未勾选且未
   await expect(page.locator('#form-error')).toContainText('请至少填写一项指标');
   await expect(page.locator('#records .record')).toHaveCount(0);
 
-  await symptom(page, '头晕/黑矇').check();
+  await symptom(page, '头晕/眼前发黑').check();
   await save(page).click();
   await expect(resultCard(page)).toContainText('头晕或眼前发黑');
 });
@@ -100,13 +100,13 @@ test('T-E2E-16 只勾选头晕、不填指标 → 保存成功；未勾选且未
 test('T-E2E-17 无预警保存后结果卡停留 10 秒仍在；点"知道了"后清空，记录人保持不变', async ({ page }) => {
   await page.goto('/tavr/');
   await page.getByLabel('家属', { exact: true }).check();
-  await field(page, '收缩压（mmHg）').fill('120');
+  await field(page, '高压（收缩压，mmHg）').fill('120');
   await save(page).click();
   await expect(resultCard(page)).toBeVisible();
   await page.waitForTimeout(10_000);
   await expect(resultCard(page)).toBeVisible();
   await resultCard(page).getByRole('button', { name: '知道了' }).click();
-  await expect(field(page, '收缩压（mmHg）')).toHaveValue('');
+  await expect(field(page, '高压（收缩压，mmHg）')).toHaveValue('');
   await expect(page.getByLabel('家属', { exact: true })).toBeChecked();
 });
 
@@ -136,7 +136,7 @@ test('T-E2E-20 特大字号（24px）+ 360px 宽：录入页无横向滚动；�
 test('T-E2E-21b 时段可手动修改：选"晚"后保存，记录时段为晚（FR-ENTRY-03）', async ({ page }) => {
   await page.goto('/tavr/');
   await page.getByRole('radio', { name: '晚', exact: true }).check();
-  await field(page, '收缩压（mmHg）').fill('120');
+  await field(page, '高压（收缩压，mmHg）').fill('120');
   await save(page).click();
   await expect(resultCard(page)).toBeVisible();
   await resultCard(page).getByRole('button', { name: '知道了' }).click();
@@ -149,7 +149,7 @@ test('T-E2E-FR-ALERT-07 首页今日状态：录入后当前时段标记为 ✓�
   const h = new Date().getHours();
   const key = h >= 4 && h < 12 ? '早' : h >= 12 && h < 18 ? '午' : '晚';
   await expect(page.locator('#today-status')).toContainText(`${key} ○`);
-  await field(page, '收缩压（mmHg）').fill('120');
+  await field(page, '高压（收缩压，mmHg）').fill('120');
   await save(page).click();
   await resultCard(page).getByRole('button', { name: '知道了' }).click();
   await expect(page.locator('#today-status')).toContainText(`${key} ✓`);
@@ -164,5 +164,18 @@ test('T-E2E-24 录入页两处早/午/晚文案区分：顶部为"今天已记�
   await expect(page.locator('#period-title')).toHaveText('这条记录属于');
   for (const name of ['早', '午', '晚']) {
     await expect(group.getByRole('radio', { name, exact: true })).toBeVisible();
+  }
+});
+
+test('T-E2E-25 录入页血压标签为高压/低压；症状名称通俗（眼前发黑、晕倒、心慌）', async ({ page }) => {
+  await page.goto('/tavr/');
+  await expect(field(page, '高压（收缩压，mmHg）')).toBeVisible();
+  await expect(field(page, '低压（舒张压，mmHg）')).toBeVisible();
+  for (const name of ['头晕/眼前发黑', '晕倒', '心慌/心跳不齐']) {
+    await expect(symptom(page, name)).toBeVisible();
+  }
+  const text = await page.locator('#page-entry').innerText();
+  for (const word of ['黑矇', '晕厥', '心悸']) {
+    expect(text.includes(word), `页面不应出现"${word}"`).toBe(false);
   }
 });

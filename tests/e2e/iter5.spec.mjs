@@ -12,7 +12,7 @@ const save = (page) => page.getByRole('button', { name: '保存', exact: true })
 const resultCard = (page) => page.getByRole('status', { name: '保存结果' });
 
 async function addRecord(page, sys) {
-  await field(page, '收缩压（mmHg）').fill(sys);
+  await field(page, '高压（收缩压，mmHg）').fill(sys);
   await save(page).click();
   // 10 分钟内连续录入会出现"确定再记一条吗？"（FR-ENTRY-10）。保存后要等待二者之一出现：
   // 重复面板在异步读取记录后才显示，不能只做一次瞬时判断。

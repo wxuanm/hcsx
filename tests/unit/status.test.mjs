@@ -39,6 +39,22 @@ test('T-STAT-04 23 小时前有 contact 预警 → AR-STAT-02；25 小时前 →
   assert.equal(statusAlerts([notice], NOW).some((x) => x.ruleId === 'AR-STAT-02'), false);
 });
 
+test('T-STAT-06 AR-STAT-02 摘要用通俗名称，不显示规则编号；同名称去重', () => {
+  const r1 = rec(hoursAgo(2), { alerts: [{ level: 'contact', ruleId: 'AR-HR-02' }, { level: 'urgent', ruleId: 'AR-SYM-01' }] });
+  const a = statusAlerts([r1], NOW).find((x) => x.ruleId === 'AR-STAT-02');
+  assert.equal(a.message, '最近 24 小时有需要关注的情况：心率偏低、晕倒。建议查看并按提示处理。');
+  assert.equal(a.level, 'urgent');
+  assert.equal(/AR-/.test(a.message), false);
+
+  const r2 = rec(hoursAgo(3), { alerts: [{ level: 'contact', ruleId: 'AR-BP-01' }] });
+  const r3 = rec(hoursAgo(4), { alerts: [{ level: 'contact', ruleId: 'AR-BP-04' }, { level: 'contact', ruleId: 'AR-SYM-03' }] });
+  const b = statusAlerts([r2, r3], NOW).find((x) => x.ruleId === 'AR-STAT-02');
+  assert.equal(b.message, '最近 24 小时有需要关注的情况：血压偏高、肢体无力/口歪/说话不清。建议查看并按提示处理。');
+
+  const r4 = rec(hoursAgo(1), { alerts: [{ level: 'contact', ruleId: 'AR-XX-99' }] });
+  assert.ok(statusAlerts([r4], NOW).find((x) => x.ruleId === 'AR-STAT-02').message.includes('其他情况'));
+});
+
 import { hasRecentRecord } from '../../tavr/js/core/status.js';
 
 test('T-ENTRY-REPEAT 10 分钟内已有记录 → true；刚好 10 分钟 → false（边界）', () => {

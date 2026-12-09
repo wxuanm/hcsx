@@ -9,7 +9,7 @@ test('T-E2E-10 全程只请求同源资源，无任何外部请求', async ({ pa
     route.continue();
   });
   await page.goto('/tavr/');
-  await page.getByLabel('收缩压（mmHg）', { exact: true }).fill('128');
+  await page.getByLabel('高压（收缩压，mmHg）', { exact: true }).fill('128');
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('status', { name: '保存结果' })).toBeVisible();
   expect(external).toEqual([]);
@@ -24,7 +24,7 @@ test('T-E2E-08 加载完成后离线，刷新仍可打开并录入', async ({ pa
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible();
-  await page.getByLabel('收缩压（mmHg）', { exact: true }).fill('118');
+  await page.getByLabel('高压（收缩压，mmHg）', { exact: true }).fill('118');
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('status', { name: '保存结果' })).toBeVisible();
 });

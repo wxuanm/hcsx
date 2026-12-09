@@ -90,7 +90,7 @@ test('NFR-04 冷启动到可录入 ≤ 2 秒（已缓存时；开发机测量，
 
 test('NFR-04 保存一条记录 ≤ 300ms（点击保存到结果卡出现，开发机测量）', async ({ page }) => {
   await page.goto('/tavr/');
-  await field(page, '收缩压（mmHg）').fill('124');
+  await field(page, '高压（收缩压，mmHg）').fill('124');
   const t0 = Date.now();
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('status', { name: '保存结果' })).toBeVisible();

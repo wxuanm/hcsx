@@ -7,7 +7,7 @@ const save = (page) => page.getByRole('button', { name: '保存', exact: true })
 const resultCard = (page) => page.getByRole('status', { name: '保存结果' });
 
 async function addRecord(page, sys, hr) {
-  await field(page, '收缩压（mmHg）').fill(sys);
+  await field(page, '高压（收缩压，mmHg）').fill(sys);
   if (hr) await field(page, '心率（次/分）').fill(hr);
   await save(page).click();
   await resultCard(page).getByRole('button', { name: '知道了' }).click();
@@ -56,7 +56,7 @@ test('T-E2E-05 删除记录需页面内二次确认；取消则保留', async ({
 test('T-E2E-18 10 分钟内再录一条 → 出现"确定再记一条吗？"；取消 → 未保存；确定再记 → 保存成功', async ({ page }) => {
   await page.goto('/tavr/');
   await addRecord(page, '120');
-  await field(page, '收缩压（mmHg）').fill('122');
+  await field(page, '高压（收缩压，mmHg）').fill('122');
   await save(page).click();
 
   const panel = page.getByRole('region', { name: '重复记录' });

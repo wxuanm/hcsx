@@ -3,6 +3,34 @@ import { localDateKey, periodOf } from './dates.js';
 
 const HOUR_MS = 3_600_000;
 
+/** AR-STAT-02 摘要用的通俗名称（02 §6 对照表），不向用户显示规则编号 */
+const SUMMARY_NAME = {
+  'AR-HR-01': '心率偏低',
+  'AR-HR-02': '心率偏低',
+  'AR-HR-03': '心率偏高',
+  'AR-HR-04': '心率偏高',
+  'AR-BP-01': '血压偏高',
+  'AR-BP-02': '血压偏低',
+  'AR-BP-03': '血压偏高',
+  'AR-BP-04': '血压偏高',
+  'AR-WT-01': '体重增加',
+  'AR-WT-02': '体重增加',
+  'AR-WT-03': '体重下降',
+  'AR-TEMP-01': '体温偏高',
+  'AR-TEMP-02': '体温偏高',
+  'AR-TEMP-03': '体温偏高',
+  'AR-TEMP-04': '体温偏低',
+  'AR-SYM-01': '晕倒',
+  'AR-SYM-02': '胸痛/胸闷',
+  'AR-SYM-03': '肢体无力/口歪/说话不清',
+  'AR-SYM-04': '气短/憋气',
+  'AR-SYM-05': '头晕/眼前发黑',
+  'AR-SYM-06': '心慌/心跳不齐',
+  'AR-SYM-07': '穿刺口异常',
+  'AR-SYM-08': '出血',
+  'AR-SYM-09': '下肢水肿',
+};
+
 /** FR-ALERT-07：今天早 / 午 / 晚各时段是否已有记录 */
 export function todayPeriods(records, now) {
   const today = localDateKey(now);
@@ -37,7 +65,8 @@ export function statusAlerts(records, now) {
     .flatMap((r) => (r.alerts ?? []).map((a) => a))
     .filter((a) => a.level === 'urgent' || a.level === 'contact');
   if (flagged.length > 0) {
-    const summary = [...new Set(flagged.map((a) => a.ruleId))].join('、');
+    const ids = [...new Set(flagged.map((a) => a.ruleId))].sort();
+    const summary = [...new Set(ids.map((id) => SUMMARY_NAME[id] ?? '其他情况'))].join('、');
     out.push({
       ruleId: 'AR-STAT-02',
       level: flagged.some((a) => a.level === 'urgent') ? 'urgent' : 'contact',
