@@ -62,6 +62,7 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .muted { color: var(--text-2); }
 
 .card {
+  display: block; /* label.card 等行内元素也须为块级，否则边框按行碎片绘制（T-E2E-23） */
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);

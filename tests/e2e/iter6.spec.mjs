@@ -118,3 +118,19 @@ test('T-E2E-22b 汇总页：需关注事件不含"今日无以上不适"与"未�
   await page.getByRole('link', { name: '汇总', exact: true }).click();
   await expect(page.locator('#attention-list li')).toHaveCount(0);
 });
+
+test('T-E2E-23 汇总页"想问医生的问题"卡片为块级盒子，边框完整包住文本框（无残留碎片边框）', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, []);
+  await page.getByRole('link', { name: '汇总', exact: true }).click();
+  const card = page.locator('#page-report label.card');
+  await expect(card).toBeVisible();
+  const r = await card.evaluate((n) => {
+    const box = n.getBoundingClientRect();
+    const ta = n.querySelector('#questions').getBoundingClientRect();
+    return { display: getComputedStyle(n).display, rects: n.getClientRects().length, contains: box.top <= ta.top && box.bottom >= ta.bottom };
+  });
+  expect(r.display).toBe('block');
+  expect(r.rects).toBe(1);
+  expect(r.contains).toBe(true);
+});
