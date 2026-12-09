@@ -340,7 +340,48 @@ a:focus-visible,
 .banner-actions .small { min-height: 48px; padding: 6px 12px; font-size: 18px; width: auto; }
 
 .settings-form { margin-top: 8px; }
-.threshold-row { padding: 8px 0 12px; border-bottom: 1px solid var(--line); }
+/* 设置页折叠卡片（05 §7）：标题行 = 标题 + 摘要 + ▸/▾，整行可点，高度 ≥ 48px */
+.fold { padding: 0; margin-bottom: 8px; }
+.fold > summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  box-sizing: border-box; min-height: 56px; padding: 8px 48px 8px 16px; position: relative;
+  cursor: pointer; list-style: none;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after {
+  content: "▸"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+  font-size: 28px; line-height: 1; color: var(--primary);
+}
+.fold[open] > summary::after { content: "▾"; }
+.fold[open] > summary { border-bottom: 1px solid var(--line); }
+.fold > summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.fold-title { font-size: 22px; font-weight: 600; }
+.fold-sum { font-size: 18px; color: var(--text-2); }
+.fold > :not(summary) { margin-left: 16px; margin-right: 16px; }
+.fold > :not(summary):first-of-type { margin-top: 12px; }
+.fold > :last-child { margin-bottom: 16px; }
+
+/* 阈值：按指标分组，每项一行（名称 | [数值] 单位 | 来源▾）；空间不够时名称单独一行（05 §7） */
+.threshold-group { border: none; padding: 0; margin: 12px 0 8px; min-width: 0; }
+.threshold-group > legend { font-size: 20px; font-weight: 600; padding: 0; margin-bottom: 4px; }
+.threshold-group-hint { font-size: 16px; color: var(--text-2); font-weight: 400; margin-left: 8px; }
+.threshold-row {
+  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 4px 8px;
+  padding: 6px 0; border-bottom: 1px solid var(--line);
+}
+.threshold-value { display: contents; }
+.threshold-name { min-width: 0; }
+.threshold-field { display: flex; align-items: center; gap: 4px; }
+.threshold-input.field-input { width: 3.6em; min-height: 48px; padding: 4px 6px; font-size: 22px; text-align: center; }
+.threshold-unit { color: var(--text-2); font-size: 16px; min-width: 2.6em; }
+.threshold-source select { min-height: 48px; font-size: 18px; max-width: 6.5em; }
+.threshold-row .error { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 380px) {
+  .threshold-row { grid-template-columns: auto 1fr; }
+  .threshold-name { grid-column: 1 / -1; }
+}
+:root[data-font="xlarge"] .threshold-row { grid-template-columns: auto 1fr; }
+:root[data-font="xlarge"] .threshold-name { grid-column: 1 / -1; }
 .med-list { list-style: none; padding: 0; margin: 0 0 12px; }
 .med-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .small { min-height: 48px !important; width: auto !important; padding: 6px 14px !important; font-size: 18px !important; }

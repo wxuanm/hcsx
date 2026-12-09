@@ -6,6 +6,7 @@ import {
   applyPacemakerSuggestion,
   restoreDefaults,
 } from '../core/settings.js';
+import { settingsSummaries, patientOpenByDefault } from '../core/settings-summary.js';
 
 const THRESHOLD_LABELS = {
   'hr.urgentLow': ['心率紧急下限', '次/分'],
@@ -26,6 +27,14 @@ const THRESHOLD_LABELS = {
   'temp.urgent': ['体温高热', '℃'],
   'temp.low': ['体温偏低', '℃'],
 };
+
+/** 阈值分组（05 §7）：心率 / 血压 / 体重 / 体温 */
+const THRESHOLD_GROUPS = [
+  ['心率', ['hr.urgentLow', 'hr.low', 'hr.high', 'hr.veryHigh']],
+  ['血压', ['bp.sysHigh', 'bp.diaHigh', 'bp.sysVeryHigh', 'bp.diaVeryHigh', 'bp.sysLow', 'bp.consecutiveDays']],
+  ['体重', ['wt.gain3d', 'wt.gain7d', 'wt.loss3d']],
+  ['体温', ['temp.notice', 'temp.contact', 'temp.urgent', 'temp.low']],
+];
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -51,10 +60,16 @@ export function applyFontScale(scale, doc = document) {
 }
 
 export function bindSettingsPage(deps) {
-  const { root, settings: repo, onChange, appVersion, recordCount, lastBackupAt, persistLabel } = deps;
+  const { root, settings: repo, onChange, appVersion, recordCount, lastBackupAt, now = () => new Date() } = deps;
   let current = null;
+  /** 首次进入设置页时按规则设定默认展开；之后保留用户的展开状态（保存后该卡不收起） */
+  let initialized = false;
+  const card = (key) => root.querySelector(`details[data-card="${key}"]`);
 
-  async function render() {
+  /**
+   * @param {{focus?: string}} [opts] focus：进入时需展开的卡片（如横幅 [去备份] → backup）
+   */
+  async function render(opts = {}) {
     current = await repo.load();
     root.querySelector('[data-section="patient"]').replaceChildren(...patientFields(current));
     root.querySelector('[data-section="thresholds"]').replaceChildren(...thresholdFields(current));
@@ -63,12 +78,29 @@ export function bindSettingsPage(deps) {
     bindFontScale(current);
     const count = await recordCount();
     const last = await lastBackupAt();
-    root.querySelector('[data-section="info"]').replaceChildren(
+    root.querySelector('[data-section="backup-info"]').replaceChildren(
       el('p', 'muted', `记录总数：${count} 条`),
-      el('p', 'muted', last ? `上次导出备份：${new Date(last).toLocaleString('zh-CN')}` : '尚未导出备份'),
-      el('p', 'muted', await persistLabel()),
-      el('p', 'muted', `版本：${appVersion}`),
     );
+
+    const sums = settingsSummaries({ settings: current, recordCount: count, lastBackupAt: last ?? null, version: appVersion, today: now() });
+    for (const [key, text] of Object.entries(sums)) {
+      const n = root.querySelector(`[data-summary="${key}"]`);
+      if (n) n.textContent = text;
+    }
+
+    if (!initialized) {
+      initialized = true;
+      card('patient').open = patientOpenByDefault(current);
+    }
+    if (opts.focus && card(opts.focus)) card(opts.focus).open = true;
+  }
+
+  /** 重新进入设置页：全部收起，恢复默认展开规则 */
+  function reset() {
+    initialized = false;
+    root.querySelectorAll('details[data-card]').forEach((d) => {
+      d.open = false;
+    });
   }
 
   /* ---- 患者信息（FR-SET-01）：只保存有效字段；不做与阈值的联动写入 ---- */
@@ -165,38 +197,15 @@ export function bindSettingsPage(deps) {
   function thresholdFields(s) {
     const form = el('form', 'settings-form');
     form.id = 'threshold-form';
-    const note = el('p', 'notice', '以下为通用参考值，未经医生确认。拿到医嘱后，请把对应项的来源改为"医嘱"。');
+    const note = el('p', 'notice', '以下为通用参考值，未经医生确认。拿到医嘱后，请把对应项的来源由"通用"改为"医嘱"。');
     form.append(note);
-    for (const key of Object.keys(THRESHOLD_LABELS)) {
-      const [label, unit] = THRESHOLD_LABELS[key];
-      const row = el('div', 'threshold-row');
-      const lab = el('label', 'field');
-      lab.append(el('span', 'field-label', `${label}（${unit}）`));
-      const i = el('input', 'field-input');
-      i.name = key;
-      i.type = 'text';
-      i.inputMode = 'decimal';
-      i.value = String(s.thresholds[key].value);
-      lab.append(i);
-      row.append(lab);
-
-      const src = el('label', 'radio');
-      const sel = el('select');
-      sel.name = `source:${key}`;
-      for (const [v, t] of [['default', '通用默认'], ['doctor', '医嘱']]) {
-        const o = el('option', null, t);
-        o.value = v;
-        if (s.thresholds[key].source === v) o.selected = true;
-        sel.append(o);
-      }
-      src.append(el('span', 'field-label', '来源'), sel);
-      row.append(src);
-
-      const err = el('p', 'error');
-      err.hidden = true;
-      err.dataset.errorFor = key;
-      row.append(err);
-      form.append(row);
+    for (const [groupName, keys] of THRESHOLD_GROUPS) {
+      const group = el('fieldset', 'threshold-group');
+      const legend = el('legend', null, groupName);
+      legend.append(el('span', 'threshold-group-hint', '数值 · 来源（通用/医嘱）'));
+      group.append(legend);
+      for (const key of keys) group.append(thresholdRow(s, key));
+      form.append(group);
     }
     const save = el('button', 'primary', '保存阈值');
     save.type = 'submit';
@@ -235,6 +244,43 @@ export function bindSettingsPage(deps) {
       await commit(restoreDefaults(current));
     });
     return [form];
+  }
+
+  /** 一行：名称 [数值] 单位 [来源▾]（窄屏或特大字号时名称单独一行） */
+  function thresholdRow(s, key) {
+    const [label, unit] = THRESHOLD_LABELS[key];
+    const row = el('div', 'threshold-row');
+    const lab = el('label', 'threshold-value');
+    lab.append(el('span', 'threshold-name', label));
+    const fieldBox = el('span', 'threshold-field');
+    const i = el('input', 'field-input threshold-input');
+    i.name = key;
+    i.type = 'text';
+    i.inputMode = 'decimal';
+    i.value = String(s.thresholds[key].value);
+    i.setAttribute('aria-label', `${label}（${unit}）`);
+    fieldBox.append(i, el('span', 'threshold-unit', unit));
+    lab.append(fieldBox);
+    row.append(lab);
+
+    const src = el('label', 'threshold-source');
+    const sel = el('select');
+    sel.name = `source:${key}`;
+    sel.setAttribute('aria-label', `${label}来源`);
+    for (const [v, t] of [['default', '通用'], ['doctor', '医嘱']]) {
+      const o = el('option', null, t);
+      o.value = v;
+      if (s.thresholds[key].source === v) o.selected = true;
+      sel.append(o);
+    }
+    src.append(sel);
+    row.append(src);
+
+    const err = el('p', 'error');
+    err.hidden = true;
+    err.dataset.errorFor = key;
+    row.append(err);
+    return row;
   }
 
   function showThresholdErrors(errors, form = root.querySelector('#threshold-form')) {
@@ -346,5 +392,5 @@ export function bindSettingsPage(deps) {
     await render();
   }
 
-  return { render };
+  return { render, reset };
 }

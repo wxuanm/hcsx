@@ -1,10 +1,12 @@
 // 迭代 4 端到端（07 §2.11）：设置（阈值与一致性、一键应用、字号）、首页横幅、用药、患者信息。
 // 测试数据全部虚构。
 import { test, expect } from '@playwright/test';
+import { openCard } from './_settings.mjs';
 
 const goSettings = async (page) => {
   await page.goto('/tavr/');
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  for (const key of ['font', 'patient', 'meds', 'thresholds', 'backup', 'about']) await openCard(page, key);
 };
 const thresholdInput = (page, key) => page.locator(`#threshold-form input[name="${key}"]`);
 
@@ -20,6 +22,7 @@ test('T-E2E-12 阈值设置违反一致性约束时无法保存并提示，且�
   // 重新打开页面后，设置仍为默认值
   await page.reload();
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'thresholds');
   await expect(thresholdInput(page, 'hr.low')).toHaveValue('50');
 });
 
@@ -39,6 +42,7 @@ test('T-E2E-21 设起搏下限 L = 55 → 一键应用 → hr.low 变为 50，�
 
   await expect(page.locator('#pacemaker-hint')).toContainText('建议将心率偏低阈值设为 50');
   await page.locator('#apply-pacemaker').click();
+  await openCard(page, 'thresholds');
 
   await expect(thresholdInput(page, 'hr.low')).toHaveValue('50');
   await expect(page.locator('select[name="source:hr.low"]')).toHaveValue('default');
@@ -67,9 +71,9 @@ test('T-E2E-SET-02 用药清单可添加与删除', async ({ page }) => {
 
 test('T-E2E-SET-05 设置页显示版本号、记录总数与存储状态', async ({ page }) => {
   await goSettings(page);
-  await expect(page.locator('[data-section="info"]')).toContainText('记录总数');
+  await expect(page.locator('[data-section="backup-info"]')).toContainText('记录总数');
   // 版本号随发布变化：只断言格式，并与 version.js 的值一致（T-PWA-02 保证 sw.js 同步）
-  await expect(page.locator('[data-section="info"]')).toContainText(/版本：\d+\.\d+\.\d+/);
+  await expect(page.locator('[data-section="about"]')).toContainText(/版本 \d+\.\d+\.\d+/);
   await expect(page.locator('#persist-status')).toHaveCount(1);
 });
 

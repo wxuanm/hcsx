@@ -218,39 +218,37 @@
     </form>
   </section>
 
-  <!-- 设置页 #/settings（迭代 3：备份导出与存储状态；其余在迭代 4） -->
+  <!-- 设置页 #/settings：折叠卡片目录（05 §7）。每张卡默认收起，标题行显示摘要（core/settings-summary.js） -->
   <section id="page-settings" class="page" hidden aria-labelledby="settings-title">
     <h1 id="settings-title" class="sr-only">设置</h1>
 
-    <div class="card" data-section="info"><p class="muted">正在读取…</p></div>
-
-    <div class="card">
-      <h2>患者信息</h2>
-      <div data-section="patient"></div>
-    </div>
-
-    <div class="card">
-      <h2>用药清单</h2>
-      <div data-section="meds"></div>
-    </div>
-
-    <div class="card">
-      <h2>预警阈值</h2>
-      <div data-section="thresholds"></div>
-    </div>
-
-    <div class="card">
-      <h2>显示</h2>
-      <p class="muted">字号</p>
+    <details class="card fold" data-card="font">
+      <summary><span class="fold-title">字号</span><span class="fold-sum" data-summary="font"></span></summary>
       <div class="radio-row" role="radiogroup" aria-label="字号">
         <label class="radio"><input type="radio" name="fontScale" value="normal"> 标准</label>
         <label class="radio"><input type="radio" name="fontScale" value="large"> 大</label>
         <label class="radio"><input type="radio" name="fontScale" value="xlarge"> 特大</label>
       </div>
-    </div>
+    </details>
 
-    <div class="card">
-      <h2>数据与备份</h2>
+    <details class="card fold" data-card="patient">
+      <summary><span class="fold-title">患者信息</span><span class="fold-sum" data-summary="patient"></span></summary>
+      <div data-section="patient"></div>
+    </details>
+
+    <details class="card fold" data-card="meds">
+      <summary><span class="fold-title">用药清单</span><span class="fold-sum" data-summary="meds"></span></summary>
+      <div data-section="meds"></div>
+    </details>
+
+    <details class="card fold" data-card="thresholds">
+      <summary><span class="fold-title">预警阈值</span><span class="fold-sum" data-summary="thresholds"></span></summary>
+      <div data-section="thresholds"></div>
+    </details>
+
+    <details class="card fold" data-card="backup">
+      <summary><span class="fold-title">数据与备份</span><span class="fold-sum" data-summary="backup"></span></summary>
+      <div data-section="backup-info"><p class="muted">正在读取…</p></div>
       <p id="persist-status" class="muted">正在检查存储状态…</p>
       <p id="last-backup" class="muted">尚未导出备份</p>
       <p class="notice">备份文件已加密。<strong>忘记备份密码将无法恢复备份。</strong></p>
@@ -261,10 +259,15 @@
         <p id="backup-status" class="ok" role="status" aria-label="导出结果" hidden></p>
         <button type="submit" class="primary">导出加密备份</button>
       </form>
-    </div>
+    </details>
 
-    <div class="card" data-section="import">
-      <h2>从备份恢复</h2>
+    <details class="card fold" data-card="about">
+      <summary><span class="fold-title">关于</span><span class="fold-sum" data-summary="about"></span></summary>
+      <div data-section="about"></div>
+    </details>
+
+    <details class="card fold" data-card="import" data-section="import">
+      <summary><span class="fold-title">从备份恢复</span></summary>
       <p class="notice">导入会替换或合并手机里的数据。导入前建议先导出一次当前备份。</p>
       <label class="field"><span class="field-label">选择备份文件（.tavrbak）</span><input id="import-file" type="file" accept=".tavrbak,application/octet-stream"></label>
       <label class="field"><span class="field-label">备份密码</span><input id="import-password" class="field-input" type="password" autocomplete="off"></label>
@@ -280,10 +283,10 @@
         <button type="button" id="import-confirm" class="primary">确认导入</button>
       </div>
       <p id="import-status" class="ok" role="status" aria-label="导入结果" hidden></p>
-    </div>
+    </details>
 
-    <div class="card" data-section="clear">
-      <h2>清除全部数据</h2>
+    <details class="card fold" data-card="clear" data-section="clear">
+      <summary><span class="fold-title">清除全部数据</span></summary>
       <p class="notice">将删除手机上的全部记录和设置，且无法撤销。执行前请先导出备份。</p>
       <button type="button" id="clear-open" class="secondary">清除全部数据</button>
       <div id="clear-panel" class="panel" role="region" aria-label="确认清除" hidden>
@@ -295,11 +298,7 @@
         </div>
       </div>
       <p id="clear-status" class="ok" role="status" aria-label="清除结果" hidden></p>
-    </div>
-
-    <div class="card" data-section="about">
-      <h2>关于</h2>
-    </div>
+    </details>
   </section>
 </main>
 

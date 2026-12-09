@@ -184,8 +184,9 @@ test('T-E2E-26 测量时间预填当前时间，可改；"今天已记录"在测
   await page.goto('/tavr/');
   const input = field(page, '时间');
   const diffMin = async () => {
+    // 等 app.js 初始化完成并预填（自动重试），避免在脚本执行前读到空值
+    await expect(input).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     const v = await input.inputValue();
-    expect(v).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     return Math.abs(new Date(v).getTime() - Date.now()) / 60_000;
   };
   expect(await diffMin()).toBeLessThanOrEqual(1);

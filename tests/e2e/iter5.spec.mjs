@@ -1,6 +1,7 @@
 // 迭代 5 端到端（07 §2.11）：导入（覆盖/合并）、密码错误不改数据、清除全部数据、恢复演练。
 // 测试数据全部虚构。文件通过 Playwright 的 setInputFiles 在本地提供，不经网络。
 import { test, expect } from '@playwright/test';
+import { openCard } from './_settings.mjs';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +28,7 @@ async function addRecord(page, sys) {
 
 async function exportBackupTo(page, password, dir) {
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'backup');
   await page.locator('#backup-form input[name="pw"]').fill(password);
   await page.locator('#backup-form input[name="pw2"]').fill(password);
   const download = page.waitForEvent('download');
@@ -54,6 +56,7 @@ test('T-E2E-06 导出 → 清除全部数据 → 导入（覆盖）→ 记录恢
 
   // 清除全部数据（FR-SET-06）：输入"删除"确认
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'clear');
   await page.getByRole('button', { name: '清除全部数据', exact: true }).click();
   await page.getByLabel('输入"删除"两字以确认', { exact: true }).fill('删除');
   await page.getByRole('button', { name: '确认清除', exact: true }).click();
@@ -62,6 +65,7 @@ test('T-E2E-06 导出 → 清除全部数据 → 导入（覆盖）→ 记录恢
 
   // 导入（覆盖）
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'import');
   await page.locator('#import-file').setInputFiles(backupPath);
   await page.locator('#import-password').fill(PASSWORD);
   await page.getByRole('button', { name: '读取备份', exact: true }).click();
@@ -80,6 +84,7 @@ test('T-E2E-07 导入时输错密码 → 提示错误，现有数据不变', asy
   const backupPath = await exportBackupTo(page, PASSWORD, dir);
 
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'import');
   await page.locator('#import-file').setInputFiles(backupPath);
   await page.locator('#import-password').fill('wrong-pass-999');
   await page.getByRole('button', { name: '读取备份', exact: true }).click();
@@ -99,6 +104,7 @@ test('T-E2E-06m 合并导入：本机独有的记录保留，备份中的记录�
   await addRecord(page, '140');
 
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'import');
   await page.locator('#import-file').setInputFiles(backupPath);
   await page.locator('#import-password').fill(PASSWORD);
   await page.getByRole('button', { name: '读取备份', exact: true }).click();
@@ -114,6 +120,7 @@ test('T-E2E-FR-SET-06 清除全部数据：未输入"删除"则不清除', async
   await page.goto('/tavr/');
   await addRecord(page, '119');
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'clear');
   await page.getByRole('button', { name: '清除全部数据', exact: true }).click();
   await page.getByLabel('输入"删除"两字以确认', { exact: true }).fill('删');
   await page.getByRole('button', { name: '确认清除', exact: true }).click();
@@ -128,6 +135,7 @@ test('T-E2E-FR-BACKUP-03 导入前显示记录数与日期范围，覆盖/合并
   const backupPath = await exportBackupTo(page, PASSWORD, dir);
 
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'import');
   await page.locator('#import-file').setInputFiles(backupPath);
   await page.locator('#import-password').fill(PASSWORD);
   await page.getByRole('button', { name: '读取备份', exact: true }).click();
@@ -144,6 +152,7 @@ test('T-E2E-FR-BACKUP-02 非备份文件 → 提示"不是有效的备份文件"
   await page.goto('/tavr/');
   await addRecord(page, '122');
   await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'import');
   await page.locator('#import-file').setInputFiles(bogus);
   await page.locator('#import-password').fill(PASSWORD);
   await page.getByRole('button', { name: '读取备份', exact: true }).click();

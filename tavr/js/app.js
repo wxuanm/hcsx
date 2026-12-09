@@ -3,7 +3,7 @@ import { DB_NAME, openDb } from './store/db.js';
 import { createRecordsRepo } from './store/records.js';
 import { createMetaRepo } from './store/meta.js';
 import { createSettingsRepo } from './store/settings.js';
-import { requestPersistence, persistenceLabel } from './store/persist.js';
+import { requestPersistence } from './store/persist.js';
 import { bindEntry } from './ui/entry.js';
 import { renderRecords } from './ui/records-list.js';
 import { bindEdit } from './ui/edit.js';
@@ -106,7 +106,6 @@ async function start() {
     appVersion: VERSION,
     recordCount: () => records.count(),
     lastBackupAt: () => meta.get('lastBackupAt'),
-    persistLabel: async () => persistenceLabel(await requestPersistence()),
   });
 
   // 导入与清除（迭代 5）：写库经 store/import.js 的单事务函数完成
@@ -138,12 +137,15 @@ async function start() {
     onExported: () => settingsPage.render(),
   });
 
+  // 进入设置页时需展开的卡片（横幅 [去备份] → 数据与备份，05 §7）
+  let settingsFocus = null;
   let banners = null;
   banners = bindBanners({
     root: document.getElementById('banner'),
     records,
     meta,
     goto: () => {
+      settingsFocus = 'backup';
       location.hash = '#/settings';
     },
   });
@@ -163,16 +165,21 @@ async function start() {
 
   await refreshAll();
 
+  let lastRoute = null;
   const route = async () => {
     const { route: name, id } = parseRoute(location.hash);
     showRoute(name);
+    // 从别的页面进入设置页时，卡片恢复为默认展开状态（05 §7）
+    if (name === 'settings' && lastRoute !== 'settings') settingsPage.reset();
+    lastRoute = name;
     if (name === 'edit' && id) await edit.open(id);
     // 录入页每次进入时刷新：术后天数与首次引导依赖设置，可能在别处被修改（05 §9）
     if (name === 'entry' || name === 'records') await refreshAll();
     if (name === 'trend') await trend.render();
     if (name === 'report') await report.render();
     if (name === 'settings') {
-      await settingsPage.render();
+      await settingsPage.render({ focus: settingsFocus });
+      settingsFocus = null;
       await backup.refresh();
     }
   };
