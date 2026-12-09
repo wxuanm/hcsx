@@ -232,3 +232,69 @@ test('T-E2E-26 测量时间块紧凑：高度 ≤ 200px；时间框、时段选�
   expect(select.height).toBeGreaterThanOrEqual(48);
   await expect(block).not.toContainText('自动判定');
 });
+
+// T-E2E-28 测量数值排列（05 §3）：pre 为标签前缀（编辑页为"编辑："），scope 为所在表单
+async function measureLayout(page, scope, pre = '') {
+  const box = async (name) => scope.getByLabel(`${pre}${name}`, { exact: true }).boundingBox();
+  const labelBox = async (name) => scope.locator('.field-label', { hasText: `${pre}${name}` }).boundingBox();
+  const names = ['心率（次/分）', '体重（kg）', '体温（℃）'];
+  return {
+    sys: await box('高压（收缩压，mmHg）'),
+    dia: await box('低压（舒张压，mmHg）'),
+    inputs: await Promise.all(names.map(box)),
+    labels: await Promise.all(names.map(labelBox)),
+  };
+}
+const mid = (b) => b.y + b.height / 2;
+
+function expectDesktop({ dia, inputs }) {
+  for (const b of inputs) {
+    expect(Math.abs(b.y - inputs[0].y)).toBeLessThanOrEqual(1);
+    expect(b.y).toBeGreaterThan(dia.y + dia.height);
+  }
+  expect(inputs[1].x).toBeGreaterThan(inputs[0].x + inputs[0].width);
+  expect(inputs[2].x).toBeGreaterThan(inputs[1].x + inputs[1].width);
+}
+
+function expectMobile({ dia, inputs, labels }) {
+  for (let i = 0; i < 3; i += 1) {
+    expect(Math.abs(mid(labels[i]) - mid(inputs[i]))).toBeLessThanOrEqual(4);
+    expect(labels[i].x + labels[i].width).toBeLessThanOrEqual(inputs[i].x);
+    expect(Math.abs(inputs[i].x - inputs[0].x)).toBeLessThanOrEqual(1);
+    expect(Math.abs((inputs[i].x + inputs[i].width) - (dia.x + dia.width))).toBeLessThanOrEqual(1);
+    expect(inputs[i].height).toBeGreaterThanOrEqual(64);
+  }
+  expect(inputs[1].y).toBeGreaterThan(inputs[0].y + inputs[0].height - 1);
+  expect(inputs[2].y).toBeGreaterThan(inputs[1].y + inputs[1].height - 1);
+}
+
+test('T-E2E-28 桌面：心率、体重、体温同一行，位于血压之下', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/tavr/');
+  expectDesktop(await measureLayout(page, page.locator('#entry-form')));
+});
+
+test('T-E2E-28 移动端：心率、体重、体温标签在左、输入框在右，同一行不分行，输入框对齐', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto('/tavr/');
+  expectMobile(await measureLayout(page, page.locator('#entry-form')));
+  await page.setViewportSize({ width: 360, height: 800 });
+  expectMobile(await measureLayout(page, page.locator('#entry-form')));
+});
+
+test('T-E2E-28 编辑页排列与录入页相同（桌面三列、移动端标签在左）', async ({ page }) => {
+  await page.goto('/tavr/');
+  await field(page, '高压（收缩压，mmHg）').fill('120');
+  await save(page).click();
+  await resultCard(page).getByRole('button', { name: '知道了' }).click();
+  await page.getByRole('link', { name: '记录' }).click();
+  const row = page.locator('#records .record').first();
+  await row.getByRole('button', { name: '展开' }).click();
+  await row.getByRole('button', { name: '编辑' }).click();
+  const form = page.locator('#edit-form');
+  await expect(form).toBeVisible();
+  await page.setViewportSize({ width: 412, height: 860 });
+  expectMobile(await measureLayout(page, form, '编辑：'));
+  await page.setViewportSize({ width: 1024, height: 800 });
+  expectDesktop(await measureLayout(page, form, '编辑：'));
+});

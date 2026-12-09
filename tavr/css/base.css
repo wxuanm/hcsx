@@ -84,6 +84,25 @@ h2 { font-size: 22px; margin: 0 0 12px; }
   gap: 12px;
 }
 
+/* 测量数值排列（05 §3，录入页与编辑页相同）：
+   移动端：高压、低压两列；心率、体重、体温各占一行，标签在左、输入框在右（固定标签列宽，输入框左右对齐）。
+   桌面（≥ 600px）：第一行高压、低压各占 3/6；第二行心率、体重、体温各占 2/6，标签在上。 */
+.measure-grid .field-inline {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+}
+.measure-grid .field-inline > .field-label { margin: 0; }
+@media (min-width: 600px) {
+  .measure-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .measure-grid > .field { grid-column: span 3; }
+  .measure-grid > .field-inline { grid-column: span 2; display: block; font-size: inherit; }
+  .measure-grid .field-inline > .field-label { margin-bottom: 4px; }
+}
+
 .field { display: block; margin-bottom: 8px; min-width: 0; }
 .field-label { display: block; font-size: 18px; color: var(--text-2); margin-bottom: 4px; }
 

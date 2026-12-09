@@ -44,7 +44,7 @@
 
       <fieldset class="group">
         <legend>测量数值</legend>
-        <div class="grid-2">
+        <div class="grid-2 measure-grid">
           <label class="field">
             <span class="field-label">高压（收缩压，mmHg）</span>
             <input name="sys" class="field-input" type="text" inputmode="decimal" autocomplete="off">
@@ -53,15 +53,15 @@
             <span class="field-label">低压（舒张压，mmHg）</span>
             <input name="dia" class="field-input" type="text" inputmode="decimal" autocomplete="off">
           </label>
-          <label class="field">
+          <label class="field field-inline">
             <span class="field-label">心率（次/分）</span>
             <input name="hr" class="field-input" type="text" inputmode="decimal" autocomplete="off">
           </label>
-          <label class="field">
+          <label class="field field-inline">
             <span class="field-label">体重（kg）</span>
             <input name="weight" class="field-input" type="text" inputmode="decimal" autocomplete="off">
           </label>
-          <label class="field">
+          <label class="field field-inline">
             <span class="field-label">体温（℃）</span>
             <input name="temp" class="field-input" type="text" inputmode="decimal" autocomplete="off">
           </label>
@@ -190,12 +190,12 @@
     <h1 id="edit-title" class="sr-only">编辑记录</h1>
     <form id="edit-form" class="card" novalidate>
       <p class="notice">编辑后将重新评估预警，并保留修改前的数值。</p>
-      <div class="grid-2">
+      <div class="grid-2 measure-grid">
         <label class="field"><span class="field-label">编辑：高压（收缩压，mmHg）</span><input name="sys" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
         <label class="field"><span class="field-label">编辑：低压（舒张压，mmHg）</span><input name="dia" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
-        <label class="field"><span class="field-label">编辑：心率（次/分）</span><input name="hr" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
-        <label class="field"><span class="field-label">编辑：体重（kg）</span><input name="weight" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
-        <label class="field"><span class="field-label">编辑：体温（℃）</span><input name="temp" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field field-inline"><span class="field-label">编辑：心率（次/分）</span><input name="hr" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field field-inline"><span class="field-label">编辑：体重（kg）</span><input name="weight" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field field-inline"><span class="field-label">编辑：体温（℃）</span><input name="temp" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
       </div>
       <label class="field"><span class="field-label">备注（最多 500 字）</span><textarea name="note" class="field-input" rows="2" maxlength="500"></textarea></label>
       <p id="edit-error" class="error" role="alert" hidden></p>
