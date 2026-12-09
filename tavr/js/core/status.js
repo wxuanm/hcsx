@@ -31,16 +31,24 @@ const SUMMARY_NAME = {
   'AR-SYM-09': '下肢水肿',
 };
 
-/** FR-ALERT-07：今天早 / 午 / 晚各时段是否已有记录 */
-export function todayPeriods(records, now) {
-  const today = localDateKey(now);
-  const out = { morning: false, noon: false, evening: false };
+/** FR-ALERT-07：某自然日（`YYYY-MM-DD`）早 / 午 / 晚各时段的记录条数 */
+export function periodCounts(records, dateKey) {
+  const out = { morning: 0, noon: 0, evening: 0 };
   for (const r of records) {
-    if (localDateKey(r.measuredAt) !== today) continue;
+    if (localDateKey(r.measuredAt) !== dateKey) continue;
     const p = r.period ?? periodOf(new Date(r.measuredAt));
-    if (p in out) out[p] = true;
+    if (p in out) out[p] += 1;
   }
   return out;
+}
+
+const PERIOD_NAME = { morning: '早上', noon: '中午', evening: '晚上' };
+
+/** 05 §3：时段选择框选项文字，如"早上 · 今天已记 1 次""晚上 · 12月8日还没记" */
+export function periodOptionLabel(period, count, dateKey, todayKey) {
+  const [, m, d] = dateKey.split('-').map(Number);
+  const day = dateKey === todayKey ? '今天' : `${m}月${d}日`;
+  return `${PERIOD_NAME[period]} · ${day}${count > 0 ? `已记 ${count} 次` : '还没记'}`;
 }
 
 /** AR-STAT-01 / AR-STAT-02（02 §6，不随记录保存） */

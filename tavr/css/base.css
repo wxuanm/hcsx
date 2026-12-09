@@ -72,14 +72,12 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 
 .group { border: none; padding: 0; margin: 0 0 16px; min-width: 0; }
 .group legend { font-size: 20px; font-weight: 600; padding: 0; margin-bottom: 8px; }
-/* 录入页测量时间块：时间、时段、今日状态合在一起，与下方测量数值用分隔线隔开（05 §3） */
+/* 录入页测量时间块：时间框 + "记为"时段选择框（含记录状态），与下方测量数值用分隔线隔开（05 §3） */
 .time-block { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.time-block .today { font-weight: 600; margin: 4px 0 0; word-break: keep-all; } /* 只在空格处折行，"晚 ○"不拆开 */
-.time-block > .field-input { margin-bottom: 4px; }
-/* "这条记录属于"与早/午/晚同一行，放不下时选项换行（05 §3） */
-.period-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
-.period-line > .field-label { margin: 0; }
-.period-line > .radio-row { gap: 0 20px; }
+.time-block > .field-input { margin-bottom: 8px; }
+.period-line { display: flex; align-items: center; gap: 12px; }
+.period-line > .field-label { margin: 0; flex: none; }
+.period-line > select.field-input { flex: 1; min-width: 0; min-height: 56px; font-size: 20px; }
 
 .grid-2 {
   display: grid;

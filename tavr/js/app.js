@@ -15,7 +15,6 @@ import { bindReport } from './ui/report.js';
 import { bindImportPage } from './ui/import-page.js';
 import { applyImport, resetAll } from './store/import.js';
 import { parseRoute, showRoute } from './router.js';
-import { todayPeriods } from './core/status.js';
 import { thresholdsOnly, normalizeSettings } from './core/settings.js';
 import { VERSION } from '../version.js';
 import { bindOnboarding } from './ui/onboarding.js';
@@ -53,7 +52,6 @@ async function start() {
 
   const listEl = document.getElementById('records');
   const emptyEl = document.getElementById('empty');
-  const todayEl = document.getElementById('today-status');
 
   const refreshAll = async () => {
     const all = await records.listAll();
@@ -65,10 +63,8 @@ async function start() {
       },
     });
     emptyEl.hidden = all.length > 0;
-    // FR-ALERT-07：今天早 / 午 / 晚是否已录入（文本只用 textContent）
-    const p = todayPeriods(all, new Date());
-    const mark = (on) => (on ? '✓' : '○');
-    todayEl.textContent = `今天已记录：早 ${mark(p.morning)}　午 ${mark(p.noon)}　晚 ${mark(p.evening)}`;
+    // FR-ALERT-07：各时段记录情况显示在录入页"记为"选择框的选项中（05 §3）
+    entry.refreshPeriods(all);
     if (banners) banners.refresh();
     if (onboarding) await onboarding.refresh();
   };
@@ -82,7 +78,7 @@ async function start() {
     },
   });
 
-  bindEntry({
+  const entry = bindEntry({
     form: document.getElementById('entry-form'),
     records,
     thresholds,

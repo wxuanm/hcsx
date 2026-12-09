@@ -1,20 +1,39 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { todayPeriods, statusAlerts } from '../../tavr/js/core/status.js';
+import { periodCounts, periodOptionLabel, statusAlerts } from '../../tavr/js/core/status.js';
 import { toLocalIso } from '../../tavr/js/core/dates.js';
 
 const NOW = new Date(2026, 11, 7, 15, 0, 0);
 const hoursAgo = (h) => toLocalIso(new Date(NOW.getTime() - h * 3600_000));
 const rec = (measuredAt, over = {}) => ({ id: measuredAt, measuredAt, period: 'morning', alerts: [], ...over });
 
-test('T-STAT-01 今天有早上记录、无晚上记录 → 早 true，午 false，晚 false', () => {
-  const records = [rec(toLocalIso(new Date(2026, 11, 7, 8, 0)))];
-  assert.deepEqual(todayPeriods(records, NOW), { morning: true, noon: false, evening: false });
+test('T-STAT-01 当天 2 条早上记录、无午晚记录 → 早 2，午 0，晚 0', () => {
+  const records = [
+    rec(toLocalIso(new Date(2026, 11, 7, 8, 0))),
+    rec(toLocalIso(new Date(2026, 11, 7, 9, 30))),
+  ];
+  assert.deepEqual(periodCounts(records, '2026-12-07'), { morning: 2, noon: 0, evening: 0 });
 });
 
-test('T-STAT-01 昨天的记录不计入今天', () => {
+test('T-STAT-01 其他日期的记录不计入', () => {
   const records = [rec(toLocalIso(new Date(2026, 11, 6, 8, 0)))];
-  assert.deepEqual(todayPeriods(records, NOW), { morning: false, noon: false, evening: false });
+  assert.deepEqual(periodCounts(records, '2026-12-07'), { morning: 0, noon: 0, evening: 0 });
+  assert.deepEqual(periodCounts(records, '2026-12-06'), { morning: 1, noon: 0, evening: 0 });
+});
+
+test('T-STAT-01 按记录的 period 计数；无 period 时按测量时间判定', () => {
+  const records = [
+    rec(toLocalIso(new Date(2026, 11, 7, 20, 0)), { period: 'morning' }),
+    rec(toLocalIso(new Date(2026, 11, 7, 13, 0)), { period: undefined }),
+  ];
+  assert.deepEqual(periodCounts(records, '2026-12-07'), { morning: 1, noon: 1, evening: 0 });
+});
+
+test('T-STAT-07 时段选项文字：今天写"今天"，其他日期写"M月D日"', () => {
+  assert.equal(periodOptionLabel('morning', 0, '2026-12-07', '2026-12-07'), '早上 · 今天还没记');
+  assert.equal(periodOptionLabel('noon', 2, '2026-12-07', '2026-12-07'), '中午 · 今天已记 2 次');
+  assert.equal(periodOptionLabel('evening', 1, '2026-12-08', '2026-12-09'), '晚上 · 12月8日已记 1 次');
+  assert.equal(periodOptionLabel('evening', 0, '2026-12-08', '2026-12-09'), '晚上 · 12月8日还没记');
 });
 
 test('T-STAT-02 最近记录 47 小时前 → 无 AR-STAT-01；48 小时前 → 触发，天数为 2', () => {

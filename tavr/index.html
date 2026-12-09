@@ -36,14 +36,13 @@
         <legend id="time-title">测量时间</legend>
         <input name="measuredAt" class="field-input" type="datetime-local" aria-labelledby="time-title">
         <div class="period-line">
-          <span id="period-title" class="field-label">这条记录属于</span>
-          <div class="radio-row" role="radiogroup" aria-labelledby="period-title">
-            <label class="radio"><input type="radio" name="period" value="morning"> 早</label>
-            <label class="radio"><input type="radio" name="period" value="noon"> 午</label>
-            <label class="radio"><input type="radio" name="period" value="evening"> 晚</label>
-          </div>
+          <label id="period-title" class="field-label" for="period-select">记为</label>
+          <select id="period-select" name="period" class="field-input">
+            <option value="morning">早上</option>
+            <option value="noon">中午</option>
+            <option value="evening">晚上</option>
+          </select>
         </div>
-        <p id="today-status" class="today" aria-live="polite">今天已记录：早 ○　午 ○　晚 ○</p>
       </fieldset>
 
       <fieldset class="group">

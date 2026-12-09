@@ -1,7 +1,7 @@
 // 录入页控制器（05 §3）。收集表单、呈现结果；校验与预警在 core/entry.js，写库经注入的仓库。
 import { prepareRecord } from '../core/entry.js';
-import { hasRecentRecord } from '../core/status.js';
-import { periodOf, toLocalIso, toInputValue } from '../core/dates.js';
+import { hasRecentRecord, periodCounts, periodOptionLabel } from '../core/status.js';
+import { periodOf, localDateKey, toLocalIso, toInputValue } from '../core/dates.js';
 import { DEFAULT_THRESHOLDS } from '../core/thresholds.js';
 import { renderResult } from './result.js';
 import { showUrgent } from './urgent.js';
@@ -98,21 +98,30 @@ export function bindEntry({
     if (document.visibilityState === 'visible') refreshNow();
   });
 
-  // ---- 时段（FR-ENTRY-03：自动判定，可手动修改）----
+  // ---- 时段（FR-ENTRY-03：自动判定，可手动修改；"记为"选择框）----
   // 未手动选择时，时段随测量时间自动变化；手动选择后不再自动变化，直到清空表单。
+  // 选项同时显示测量日期当天各时段的记录次数（FR-ALERT-07、05 §3），文字只用 textContent。
   let periodTouched = false;
-  const periodBoxes = () => [...form.querySelectorAll('input[name="period"]')];
+  /** 最近一次 refreshPeriods 传入的全部记录，测量时间变化时据此重算选项文字 */
+  let knownRecords = [];
+  const periodSelect = form.elements.period;
   function measuredDate() {
     const raw = form.elements.measuredAt.value;
     return raw ? new Date(raw) : now();
   }
   function updatePeriod() {
-    const auto = periodOf(measuredDate());
-    if (!periodTouched) {
-      periodBoxes().forEach((b) => {
-        b.checked = b.value === auto;
-      });
+    if (!periodTouched) periodSelect.value = periodOf(measuredDate());
+    const dateKey = localDateKey(measuredDate());
+    const counts = periodCounts(knownRecords, dateKey);
+    const todayKey = localDateKey(now());
+    for (const opt of periodSelect.options) {
+      opt.textContent = periodOptionLabel(opt.value, counts[opt.value], dateKey, todayKey);
     }
+  }
+  /** 记录有变化（打开 / 回到录入页、保存后）时由 app.js 调用 */
+  function refreshPeriods(all) {
+    knownRecords = all;
+    updatePeriod();
   }
 
   form.addEventListener('change', (event) => {
@@ -140,8 +149,7 @@ export function bindEntry({
     raw.strokeOnsetAt = form.elements.strokeOnsetAt.value
       ? toLocalIso(new Date(form.elements.strokeOnsetAt.value))
       : null;
-    const manual = form.querySelector('input[name="period"]:checked');
-    raw.period = periodTouched && manual ? manual.value : undefined;
+    raw.period = periodTouched ? periodSelect.value : undefined;
     raw.symptomOther = form.elements.symptomOther.value;
     raw.note = form.elements.note.value;
     raw.recorder = form.querySelector('input[name="recorder"]:checked')?.value ?? 'patient';
@@ -281,7 +289,7 @@ export function bindEntry({
   syncSymptoms(null);
   fillNow();
 
-  return { clearForm };
+  return { clearForm, refreshPeriods };
 }
 
 /** 本次填写的各项，用于结果卡（只列用户实际填写的指标） */

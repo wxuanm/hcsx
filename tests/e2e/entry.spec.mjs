@@ -133,9 +133,15 @@ test('T-E2E-20 特大字号（24px）+ 360px 宽：录入页无横向滚动；�
   await expect(page.locator('#emergency-inline').getByRole('link', { name: '拨打 120' })).toBeVisible();
 });
 
-test('T-E2E-21b 时段可手动修改：选"晚"后保存，记录时段为晚（FR-ENTRY-03）', async ({ page }) => {
+const periodSelect = (page) => page.getByRole('combobox', { name: '记为', exact: true });
+const curPeriod = () => {
+  const h = new Date().getHours();
+  return h >= 4 && h < 12 ? ['morning', '早上'] : h >= 12 && h < 18 ? ['noon', '中午'] : ['evening', '晚上'];
+};
+
+test('T-E2E-21b 时段可手动修改：选"晚上"后保存，记录时段为晚（FR-ENTRY-03）', async ({ page }) => {
   await page.goto('/tavr/');
-  await page.getByRole('radio', { name: '晚', exact: true }).check();
+  await periodSelect(page).selectOption('evening');
   await field(page, '高压（收缩压，mmHg）').fill('120');
   await save(page).click();
   await expect(resultCard(page)).toBeVisible();
@@ -144,27 +150,21 @@ test('T-E2E-21b 时段可手动修改：选"晚"后保存，记录时段为晚�
   await expect(page.locator('#records .record').first()).toContainText('（晚）');
 });
 
-test('T-E2E-FR-ALERT-07 首页今日状态：录入后当前时段标记为 ✓（与运行时的本地时间一致）', async ({ page }) => {
+test('T-E2E-24 时段选择框"记为"：选项含时段与今天的记录情况；保存后当前时段变为"今天已记 1 次"；无"今天已记录"概览行', async ({ page }) => {
   await page.goto('/tavr/');
-  const h = new Date().getHours();
-  const key = h >= 4 && h < 12 ? '早' : h >= 12 && h < 18 ? '午' : '晚';
-  await expect(page.locator('#today-status')).toContainText(`${key} ○`);
+  const select = periodSelect(page);
+  await expect(select).toBeVisible();
+  await expect(page.locator('#period-title')).toHaveText('记为');
+  const [value, name] = curPeriod();
+  await expect(select).toHaveValue(value);
+  await expect(select.locator('option')).toHaveText(['早上 · 今天还没记', '中午 · 今天还没记', '晚上 · 今天还没记']);
+  await expect(page.locator('#page-entry')).not.toContainText('今天已记录');
+
   await field(page, '高压（收缩压，mmHg）').fill('120');
   await save(page).click();
   await resultCard(page).getByRole('button', { name: '知道了' }).click();
-  await expect(page.locator('#today-status')).toContainText(`${key} ✓`);
-});
-
-test('T-E2E-24 录入页两处早/午/晚文案区分：顶部为"今天已记录："，时段单选标题为"这条记录属于"', async ({ page }) => {
-  await page.goto('/tavr/');
-  await expect(page.locator('#today-status')).toHaveText(/^今天已记录：早 [✓○]　午 [✓○]　晚 [✓○]$/);
-  const group = page.getByRole('radiogroup', { name: '这条记录属于' });
-  await expect(group).toBeVisible();
-  await expect(page.locator('#period-title')).toBeVisible();
-  await expect(page.locator('#period-title')).toHaveText('这条记录属于');
-  for (const name of ['早', '午', '晚']) {
-    await expect(group.getByRole('radio', { name, exact: true })).toBeVisible();
-  }
+  await expect(select.locator(`option[value="${value}"]`)).toHaveText(`${name} · 今天已记 1 次`);
+  await expect(select).toHaveValue(value);
 });
 
 test('T-E2E-25 录入页血压标签为高压/低压；症状名称通俗（眼前发黑、晕倒、心慌）', async ({ page }) => {
@@ -180,7 +180,7 @@ test('T-E2E-25 录入页血压标签为高压/低压；症状名称通俗（眼�
   }
 });
 
-test('T-E2E-26 测量时间预填当前时间，可改；"今天已记录"在测量时间块内；保存后恢复为当前时间', async ({ page }) => {
+test('T-E2E-26 测量时间预填当前时间，可改；"记为"在测量时间块内；改为昨天时选项显示昨天的记录情况', async ({ page }) => {
   await page.goto('/tavr/');
   const input = field(page, '测量时间');
   const diffMin = async () => {
@@ -192,33 +192,39 @@ test('T-E2E-26 测量时间预填当前时间，可改；"今天已记录"在测
   expect(await diffMin()).toBeLessThanOrEqual(1);
 
   const block = page.getByRole('group', { name: '测量时间' });
-  await expect(block.locator('#today-status')).toBeVisible();
-  await expect(block.getByRole('radiogroup', { name: '这条记录属于' })).toBeVisible();
+  await expect(block.getByRole('combobox', { name: '记为', exact: true })).toBeVisible();
 
   const y = new Date(Date.now() - 86_400_000);
   const pad = (n) => String(n).padStart(2, '0');
   const yKey = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
+  const yLabel = `${y.getMonth() + 1}月${y.getDate()}日`;
+  const select = periodSelect(page);
   await input.fill(`${yKey}T08:00`);
-  await expect(page.getByRole('radio', { name: '早', exact: true })).toBeChecked();
+  await expect(select).toHaveValue('morning');
+  await expect(select.locator('option[value="morning"]')).toHaveText(`早上 · ${yLabel}还没记`);
   await field(page, '高压（收缩压，mmHg）').fill('120');
   await save(page).click();
   await resultCard(page).getByRole('button', { name: '知道了' }).click();
   expect(await diffMin()).toBeLessThanOrEqual(1);
+  await expect(select.locator('option[value="morning"]')).toHaveText(/^早上 · 今天/);
+
+  await input.fill(`${yKey}T09:00`);
+  await expect(select.locator('option[value="morning"]')).toHaveText(`早上 · ${yLabel}已记 1 次`);
 
   await page.getByRole('link', { name: '记录' }).click();
   await expect(page.locator('#records .record').first()).toContainText(`${yKey} 08:00（早）`);
 });
 
-test('T-E2E-26 测量时间块紧凑：高度 ≤ 240px，"这条记录属于"与早/午/晚同一行，无"自动判定"说明行', async ({ page }) => {
+test('T-E2E-26 测量时间块紧凑：高度 ≤ 200px，"记为"与选择框同一行，无"自动判定"说明行', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
   await page.goto('/tavr/');
   await expect(field(page, '测量时间')).toHaveValue(/T\d{2}:\d{2}$/);
   const block = page.locator('.time-block');
   const box = await block.boundingBox();
-  expect(box.height).toBeLessThanOrEqual(240);
+  expect(box.height).toBeLessThanOrEqual(200);
   const title = await page.locator('#period-title').boundingBox();
-  const morning = await page.getByRole('radio', { name: '早', exact: true }).boundingBox();
-  expect(Math.abs((title.y + title.height / 2) - (morning.y + morning.height / 2))).toBeLessThanOrEqual(12);
+  const select = await periodSelect(page).boundingBox();
+  expect(Math.abs((title.y + title.height / 2) - (select.y + select.height / 2))).toBeLessThanOrEqual(12);
+  expect(select.height).toBeGreaterThanOrEqual(48);
   await expect(block).not.toContainText('自动判定');
-  await expect(page.getByRole('radio', { name: '午', exact: true })).toBeVisible();
 });
