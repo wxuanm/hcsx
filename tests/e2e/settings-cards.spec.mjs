@@ -75,3 +75,26 @@ test('T-E2E-27 首页备份横幅 [去备份] → 设置页"数据与备份"卡�
   await expect(card(page, 'backup')).toHaveAttribute('open', '');
   await expect(page.locator('#backup-form input[name="pw"]')).toBeVisible();
 });
+
+test('T-E2E-27 展开后卡片内的按钮与输入框不超出卡片边框（含"读取备份""清除全部数据"）', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto('/tavr/#/settings');
+  await expect(card(page, 'about').locator('summary')).toContainText(/版本 \d/);
+  for (const key of ORDER) {
+    const d = card(page, key);
+    if ((await d.getAttribute('open')) === null) await d.locator('summary').click();
+  }
+  const overflow = await page.evaluate(() => {
+    const bad = [];
+    for (const d of document.querySelectorAll('#page-settings details[data-card]')) {
+      const box = d.getBoundingClientRect();
+      for (const n of d.querySelectorAll('button, input:not([type="radio"]):not([type="checkbox"]), select, textarea')) {
+        const r = n.getBoundingClientRect();
+        if (r.width === 0) continue;
+        if (r.left < box.left - 0.5 || r.right > box.right + 0.5) bad.push(`${d.dataset.card}:${n.id || n.name || n.textContent.trim()}`);
+      }
+    }
+    return bad;
+  });
+  expect(overflow).toEqual([]);
+});

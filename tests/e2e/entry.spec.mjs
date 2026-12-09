@@ -182,7 +182,7 @@ test('T-E2E-25 录入页血压标签为高压/低压；症状名称通俗（眼�
 
 test('T-E2E-26 测量时间预填当前时间，可改；"今天已记录"在测量时间块内；保存后恢复为当前时间', async ({ page }) => {
   await page.goto('/tavr/');
-  const input = field(page, '时间');
+  const input = field(page, '测量时间');
   const diffMin = async () => {
     // 等 app.js 初始化完成并预填（自动重试），避免在脚本执行前读到空值
     await expect(input).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
@@ -207,4 +207,18 @@ test('T-E2E-26 测量时间预填当前时间，可改；"今天已记录"在测
 
   await page.getByRole('link', { name: '记录' }).click();
   await expect(page.locator('#records .record').first()).toContainText(`${yKey} 08:00（早）`);
+});
+
+test('T-E2E-26 测量时间块紧凑：高度 ≤ 240px，"这条记录属于"与早/午/晚同一行，无"自动判定"说明行', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto('/tavr/');
+  await expect(field(page, '测量时间')).toHaveValue(/T\d{2}:\d{2}$/);
+  const block = page.locator('.time-block');
+  const box = await block.boundingBox();
+  expect(box.height).toBeLessThanOrEqual(240);
+  const title = await page.locator('#period-title').boundingBox();
+  const morning = await page.getByRole('radio', { name: '早', exact: true }).boundingBox();
+  expect(Math.abs((title.y + title.height / 2) - (morning.y + morning.height / 2))).toBeLessThanOrEqual(12);
+  await expect(block).not.toContainText('自动判定');
+  await expect(page.getByRole('radio', { name: '午', exact: true })).toBeVisible();
 });

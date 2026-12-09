@@ -7,7 +7,6 @@ import { renderResult } from './result.js';
 import { showUrgent } from './urgent.js';
 
 const EMERGENCY_CODES = ['syncope', 'chest_pain', 'stroke_signs'];
-const PERIOD_LABEL = { morning: '早', noon: '午', evening: '晚' };
 const INDICATORS = ['sys', 'dia', 'hr', 'weight', 'temp'];
 const NAMES = { sys: '收缩压', dia: '舒张压', hr: '心率', weight: '体重', temp: '体温' };
 const UNITS = { sys: 'mmHg', dia: 'mmHg', hr: '次/分', weight: 'kg', temp: '℃' };
@@ -44,7 +43,6 @@ export function bindEntry({
     emergencyInline: $('emergency-inline'),
     strokeWrap: $('stroke-onset-wrap'),
     otherWrap: $('symptom-other-wrap'),
-    periodLabel: $('period-label'),
     urgent: $('urgent'),
     repeatPanel: $('repeat-panel'),
     repeatKeep: $('repeat-keep'),
@@ -110,7 +108,6 @@ export function bindEntry({
   }
   function updatePeriod() {
     const auto = periodOf(measuredDate());
-    el.periodLabel.textContent = PERIOD_LABEL[auto];
     if (!periodTouched) {
       periodBoxes().forEach((b) => {
         b.checked = b.value === auto;
@@ -127,7 +124,6 @@ export function bindEntry({
     }
     if (t.name === 'period') {
       periodTouched = true;
-      el.periodLabel.textContent = PERIOD_LABEL[t.value];
     }
   });
 

@@ -74,7 +74,12 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .group legend { font-size: 20px; font-weight: 600; padding: 0; margin-bottom: 8px; }
 /* 录入页测量时间块：时间、时段、今日状态合在一起，与下方测量数值用分隔线隔开（05 §3） */
 .time-block { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.time-block .today { font-weight: 600; margin: 8px 0 0; }
+.time-block .today { font-weight: 600; margin: 4px 0 0; word-break: keep-all; } /* 只在空格处折行，"晚 ○"不拆开 */
+.time-block > .field-input { margin-bottom: 4px; }
+/* "这条记录属于"与早/午/晚同一行，放不下时选项换行（05 §3） */
+.period-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.period-line > .field-label { margin: 0; }
+.period-line > .radio-row { gap: 0 20px; }
 
 .grid-2 {
   display: grid;
@@ -357,9 +362,10 @@ a:focus-visible,
 .fold > summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .fold-title { font-size: 22px; font-weight: 600; }
 .fold-sum { font-size: 18px; color: var(--text-2); }
-.fold > :not(summary) { margin-left: 16px; margin-right: 16px; }
-.fold > :not(summary):first-of-type { margin-top: 12px; }
-.fold > :last-child { margin-bottom: 16px; }
+/* 内容留白放在卡片上（展开时），不给子元素加左右外边距：
+   width:100% 的按钮再加外边距会超出卡片边框（"读取备份""清除全部数据"） */
+.fold[open] { padding: 0 16px 16px; }
+.fold[open] > summary { margin: 0 -16px 12px; }
 
 /* 阈值：按指标分组，每项一行（名称 | [数值] 单位 | 来源▾）；空间不够时名称单独一行（05 §7） */
 .threshold-group { border: none; padding: 0; margin: 12px 0 8px; min-width: 0; }
