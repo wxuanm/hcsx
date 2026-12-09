@@ -417,6 +417,14 @@ a:focus-visible,
 .fold[open] { padding: 0 16px 16px; }
 .fold[open] > summary { margin: 0 -16px 12px; }
 
+/* 录入说明（FR-ENTRY-15、05 §3.2）：复用折叠卡片样式，正文行距放宽便于阅读 */
+.entry-help { margin-bottom: 12px; }
+.entry-help-body { font-size: 18px; line-height: 1.7; }
+.entry-help-body ol { margin: 0; padding-left: 1.6em; }
+.entry-help-body li { margin-bottom: 8px; }
+.entry-help-body ul { margin: 4px 0 0; padding-left: 1.2em; }
+.entry-help-body ul li { margin-bottom: 2px; }
+
 /* 阈值：按指标分组，每项一行（名称 | [数值] 单位 | 来源▾）；空间不够时名称单独一行（05 §7） */
 .threshold-group { border: none; padding: 0; margin: 12px 0 8px; min-width: 0; }
 .threshold-group > legend { font-size: 20px; font-weight: 600; padding: 0; margin-bottom: 4px; }

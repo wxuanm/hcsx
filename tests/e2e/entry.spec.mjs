@@ -337,3 +337,30 @@ test('T-E2E-29 症状分组：紧急症状常显，其余收在"其他不舒服"
   await moreSummary(page).click();
   await expect(symptom(page, '出血')).not.toBeChecked();
 });
+
+test('T-E2E-30 录入说明：表单之上的折叠卡片，默认收起，展开显示全部说明', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto('/tavr/');
+  const help = page.locator('#entry-help');
+  const summary = help.locator('summary');
+  await expect(summary).toHaveText('录入说明');
+  await expect(help).not.toHaveAttribute('open', '');
+  const body = help.locator('.entry-help-body');
+  await expect(body).toBeHidden();
+  expect((await help.boundingBox()).height).toBeLessThanOrEqual(64);
+  const formBox = await page.locator('#entry-form').boundingBox();
+  expect((await help.boundingBox()).y).toBeLessThan(formBox.y);
+
+  await summary.click();
+  await expect(body).toBeVisible();
+  await expect(body.locator('ol > li')).toHaveCount(7);
+  for (const text of ['测了哪项填哪项', '以医生的要求为准', '拨打 120', '高压要大于低压']) {
+    await expect(body).toContainText(text);
+  }
+  const all = await body.innerText();
+  for (const word of ['正常', '异常', '诊断']) {
+    expect(all.includes(word), `说明不应出现"${word}"`).toBe(false);
+  }
+  await summary.click();
+  await expect(body).toBeHidden();
+});
