@@ -268,7 +268,7 @@ function expectMobile({ dia, inputs, labels }) {
   for (let i = 0; i < 3; i += 1) {
     expect(Math.abs(mid(labels[i]) - mid(inputs[i]))).toBeLessThanOrEqual(4);
     expect(labels[i].x + labels[i].width).toBeLessThanOrEqual(inputs[i].x);
-    expect(Math.abs(inputs[i].x - inputs[0].x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(inputs[i].x - dia.x)).toBeLessThanOrEqual(1);
     expect(Math.abs((inputs[i].x + inputs[i].width) - (dia.x + dia.width))).toBeLessThanOrEqual(1);
     expect(inputs[i].height).toBeGreaterThanOrEqual(64);
   }
@@ -363,4 +363,124 @@ test('T-E2E-30 录入说明：表单之上的折叠卡片，默认收起，展�
   }
   await summary.click();
   await expect(body).toBeHidden();
+});
+
+// T-E2E-31 移动端排列（05 §3）：血压两列不退化、标签分两行；症状 chip 等宽两列
+async function expectMobileBp(scope, pre = '') {
+  const sys = await scope.getByLabel(`${pre}高压（收缩压，mmHg）`, { exact: true }).boundingBox();
+  const dia = await scope.getByLabel(`${pre}低压（舒张压，mmHg）`, { exact: true }).boundingBox();
+  expect(Math.abs(sys.y - dia.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(sys.width - dia.width)).toBeLessThanOrEqual(1);
+  expect(dia.x).toBeGreaterThan(sys.x + sys.width);
+  for (const term of ['（收缩压，mmHg）', '（舒张压，mmHg）']) {
+    const sub = scope.locator('.field-label-sub', { hasText: term });
+    await expect(sub).toHaveText(term);
+    const lines = await sub.evaluate((e) => e.getClientRects().length);
+    expect(lines, `${term} 不应断行`).toBe(1);
+    const label = await sub.evaluate((e) => e.closest('.field-label').getBoundingClientRect().top);
+    expect((await sub.boundingBox()).y, `${term} 应在第二行`).toBeGreaterThan(label + 10);
+  }
+  // 括号部分不超出所在列（高压的不伸进低压列）
+  const sysSub = await scope.locator('.field-label-sub').first().boundingBox();
+  expect(sysSub.x + sysSub.width).toBeLessThanOrEqual(sys.x + sys.width + 1);
+}
+
+/** 每个 chip 文字各行的字符数（按字符矩形的 top 分组；不含勾号） */
+const chipLines = (scope) => scope.locator('.chip').evaluateAll((chips) => chips.map((chip) => {
+  const tops = [];
+  const walker = document.createTreeWalker(chip, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement.closest('.tick')) continue;
+    for (let i = 0; i < n.length; i += 1) {
+      const r = document.createRange();
+      r.setStart(n, i); r.setEnd(n, i + 1);
+      const rect = r.getClientRects()[0];
+      if (rect) tops.push(Math.round(rect.top));
+    }
+  }
+  const counts = {};
+  for (const t of tops) counts[t] = (counts[t] || 0) + 1;
+  return { text: chip.textContent.replace('✓', ''), lines: Object.values(counts), height: chip.getBoundingClientRect().height };
+}));
+
+function expectChipText(list) {
+  for (const { text, lines, height } of list) {
+    expect(lines.length, `${text} 最多两行`).toBeLessThanOrEqual(2);
+    expect(Math.min(...lines), `${text} 不应单字成行`).toBeGreaterThanOrEqual(2);
+    expect(height, `${text} 高度`).toBeLessThanOrEqual(52);
+  }
+}
+
+test('T-E2E-31 移动端：血压两列、标签分两行；症状 chip 等宽两列', async ({ page }) => {
+  for (const [width, height] of [[360, 800], [412, 860]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/tavr/');
+    const form = page.locator('#entry-form');
+    await expectMobileBp(form);
+
+    const box = async (name) => page.locator('.chip', { has: symptom(page, name) }).boundingBox();
+    const group = await page.locator('#symptoms').boundingBox();
+    const rows = [
+      [await box('今日无以上不适'), await box('晕倒')],
+      [await box('胸痛/胸闷'), await box('肢体无力/口歪/说话不清')],
+    ];
+    for (const [left, right] of rows) {
+      expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(left.width - right.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(left.x - group.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(right.x + right.width - (group.x + group.width))).toBeLessThanOrEqual(1);
+      expect(right.height).toBeLessThanOrEqual(52);
+    }
+    expect(rows[1][0].y).toBeGreaterThan(rows[0][0].y + rows[0][0].height);
+    const [, chest] = rows[1];
+    const half = chest.width;
+
+    await openMore(page);
+    for (const chip of await page.locator('#symptoms-more .chip').all()) {
+      const b = await chip.boundingBox();
+      const atLeft = Math.abs(b.x - group.x) <= 1;
+      const atRight = Math.abs(b.x - chest.x) <= 1;
+      expect(atLeft || atRight, `${await chip.innerText()} 应在两列之一`).toBe(true);
+      expect(b.height).toBeLessThanOrEqual(52);
+      expect(Math.abs(b.width - half)).toBeLessThanOrEqual(1);
+    }
+    expectChipText(await chipLines(page.locator('#symptoms-group')));
+    // 断行提示不改变无障碍名称
+    for (const name of ['今日无以上不适', '胸痛/胸闷', '肢体无力/口歪/说话不清', '头晕/眼前发黑']) {
+      await expect(symptom(page, name)).toHaveCount(1);
+    }
+  }
+
+  // 特大字号：单列，每项一行
+  await page.evaluate(() => { document.documentElement.dataset.font = 'xlarge'; });
+  await page.setViewportSize({ width: 360, height: 800 });
+  const big = await chipLines(page.locator('#symptoms-group'));
+  expectChipText(big);
+  for (const { text, lines } of big) expect(lines.length, `${text} 特大字号应一行`).toBe(1);
+  const groupBox = await page.locator('#symptoms').boundingBox();
+  for (const chip of await page.locator('#symptoms-group .chip').all()) {
+    expect(Math.abs((await chip.boundingBox()).width - groupBox.width)).toBeLessThanOrEqual(1);
+  }
+  await page.evaluate(() => { delete document.documentElement.dataset.font; });
+
+  // 编辑页血压排列同样
+  await field(page, '高压（收缩压，mmHg）').fill('120');
+  await save(page).click();
+  await resultCard(page).getByRole('button', { name: '知道了' }).click();
+  await page.getByRole('link', { name: '记录' }).click();
+  const row = page.locator('#records .record').first();
+  await row.getByRole('button', { name: '展开' }).click();
+  await row.getByRole('button', { name: '编辑' }).click();
+  const edit = page.locator('#edit-form');
+  await expect(edit).toBeVisible();
+  await expectMobileBp(edit, '编辑：');
+
+  // 桌面：症状 chip 仍按内容宽度排列
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.getByRole('link', { name: '录入' }).click();
+  const a = await page.locator('.chip', { has: symptom(page, '晕倒') }).boundingBox();
+  const b = await page.locator('.chip', { has: symptom(page, '今日无以上不适') }).boundingBox();
+  expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
+  expect(a.width).toBeLessThan(b.width);
 });

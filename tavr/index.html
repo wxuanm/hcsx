@@ -67,11 +67,11 @@
         <legend>测量数值</legend>
         <div class="grid-2 measure-grid">
           <label class="field">
-            <span class="field-label">高压（收缩压，mmHg）</span>
+            <span class="field-label">高压<span class="field-label-sub">（收缩压，mmHg）</span></span>
             <input name="sys" class="field-input" type="text" inputmode="decimal" autocomplete="off">
           </label>
           <label class="field">
-            <span class="field-label">低压（舒张压，mmHg）</span>
+            <span class="field-label">低压<span class="field-label-sub">（舒张压，mmHg）</span></span>
             <input name="dia" class="field-input" type="text" inputmode="decimal" autocomplete="off">
           </label>
           <label class="field field-inline">
@@ -93,18 +93,18 @@
         <legend>有没有以下不舒服？（可多选）</legend>
         <!-- 症状分组（05 §3）：今日无不适与紧急症状常显，其余收在"其他不舒服"中 -->
         <div class="chips" id="symptoms">
-          <label class="chip chip-none"><input type="checkbox" name="symptoms" value="none"><span class="tick" aria-hidden="true">✓</span>今日无以上不适</label>
+          <label class="chip chip-none"><input type="checkbox" aria-label="今日无以上不适" name="symptoms" value="none"><span class="tick" aria-hidden="true">✓</span>今日<wbr>无以上不适</label>
           <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="syncope"><span class="tick" aria-hidden="true">✓</span>晕倒</label>
-          <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="chest_pain"><span class="tick" aria-hidden="true">✓</span>胸痛/胸闷</label>
-          <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="stroke_signs"><span class="tick" aria-hidden="true">✓</span>肢体无力/口歪/说话不清</label>
+          <label class="chip chip-urgent"><input type="checkbox" aria-label="胸痛/胸闷" name="symptoms" value="chest_pain"><span class="tick" aria-hidden="true">✓</span>胸痛/<wbr>胸闷</label>
+          <label class="chip chip-urgent"><input type="checkbox" aria-label="肢体无力/口歪/说话不清" name="symptoms" value="stroke_signs"><span class="tick" aria-hidden="true">✓</span>肢体无力/<wbr>口歪/<wbr>说话不清</label>
         </div>
         <details id="symptoms-more" class="symptoms-more">
           <summary>其他不舒服（点开选择）</summary>
           <div class="chips">
-            <label class="chip"><input type="checkbox" name="symptoms" value="dyspnea"><span class="tick" aria-hidden="true">✓</span>气短/憋气</label>
+            <label class="chip"><input type="checkbox" aria-label="气短/憋气" name="symptoms" value="dyspnea"><span class="tick" aria-hidden="true">✓</span>气短/<wbr>憋气</label>
             <label class="chip"><input type="checkbox" name="symptoms" value="edema"><span class="tick" aria-hidden="true">✓</span>下肢水肿</label>
-            <label class="chip"><input type="checkbox" name="symptoms" value="dizziness"><span class="tick" aria-hidden="true">✓</span>头晕/眼前发黑</label>
-            <label class="chip"><input type="checkbox" name="symptoms" value="palpitation"><span class="tick" aria-hidden="true">✓</span>心慌/心跳不齐</label>
+            <label class="chip"><input type="checkbox" aria-label="头晕/眼前发黑" name="symptoms" value="dizziness"><span class="tick" aria-hidden="true">✓</span>头晕/<wbr>眼前发黑</label>
+            <label class="chip"><input type="checkbox" aria-label="心慌/心跳不齐" name="symptoms" value="palpitation"><span class="tick" aria-hidden="true">✓</span>心慌/<wbr>心跳不齐</label>
             <label class="chip"><input type="checkbox" name="symptoms" value="puncture_site"><span class="tick" aria-hidden="true">✓</span>穿刺口异常</label>
             <label class="chip"><input type="checkbox" name="symptoms" value="bleeding"><span class="tick" aria-hidden="true">✓</span>出血</label>
             <label class="chip"><input type="checkbox" name="symptoms" value="other"><span class="tick" aria-hidden="true">✓</span>其他</label>
@@ -218,8 +218,8 @@
     <form id="edit-form" class="card" novalidate>
       <p class="notice">编辑后将重新评估预警，并保留修改前的数值。</p>
       <div class="grid-2 measure-grid">
-        <label class="field"><span class="field-label">编辑：高压（收缩压，mmHg）</span><input name="sys" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
-        <label class="field"><span class="field-label">编辑：低压（舒张压，mmHg）</span><input name="dia" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field"><span class="field-label">编辑：高压<span class="field-label-sub">（收缩压，mmHg）</span></span><input name="sys" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="field"><span class="field-label">编辑：低压<span class="field-label-sub">（舒张压，mmHg）</span></span><input name="dia" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
         <label class="field field-inline"><span class="field-label">编辑：心率（次/分）</span><input name="hr" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
         <label class="field field-inline"><span class="field-label">编辑：体重（kg）</span><input name="weight" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>
         <label class="field field-inline"><span class="field-label">编辑：体温（℃）</span><input name="temp" class="field-input" type="text" inputmode="decimal" autocomplete="off"></label>

@@ -85,22 +85,26 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 }
 
 /* 测量数值排列（05 §3，录入页与编辑页相同）：
-   移动端：高压、低压两列；心率、体重、体温各占一行，标签在左、输入框在右（固定标签列宽，输入框左右对齐）。
-   桌面（≥ 600px）：第一行高压、低压各占 3/6；第二行心率、体重、体温各占 2/6，标签在上。 */
+   移动端：固定等宽两列（不随 auto-fit 退化为单列）。高压、低压各占一列；心率、体重、体温各占一行，
+   标签占左列、输入框占右列（子网格沿用父网格的列，输入框与低压输入框左右对齐）。
+   血压标签分两行："高压" / "（收缩压，mmHg）"，括号部分不断行。
+   桌面（≥ 600px）：第一行高压、低压各占 3/6；第二行心率、体重、体温各占 2/6，标签在上，血压标签同一行。 */
+.measure-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .measure-grid .field-inline {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 7.5em minmax(0, 1fr);
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 12px;
   font-size: 18px;
 }
 .measure-grid .field-inline > .field-label { margin: 0; }
+.field-label-sub { display: block; font-size: 15px; white-space: nowrap; }
 @media (min-width: 600px) {
   .measure-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .measure-grid > .field { grid-column: span 3; }
   .measure-grid > .field-inline { grid-column: span 2; display: block; font-size: inherit; }
   .measure-grid .field-inline > .field-label { margin-bottom: 4px; }
+  .field-label-sub { display: inline; font-size: inherit; white-space: normal; }
 }
 
 .field { display: block; margin-bottom: 8px; min-width: 0; }
@@ -187,6 +191,25 @@ a:focus-visible,
 .chip:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
 .chip-urgent:has(input:checked) { border-color: var(--urgent-bg); background: #FBE9E7; color: var(--urgent-bg); }
 .chip-none { border-style: dashed; }
+/* 症状排列（05 §3）：移动端等宽两列（常显 4 项为 2×2）、文字居中，同一行等高。
+   半列放不下的名称在 chip 内换行：只在词义边界（标记中的 <wbr>，即"今日"之后、"/"之后）断行，
+   两行长度平衡，不留单字；两行高 2×1.2em + 边框 4 ≤ 52px。
+   特大字号时半列放不下最长名称（会成三行），改为单列，每项一行。
+   桌面按内容宽度自然换行。 */
+@media (max-width: 599.98px) {
+  .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chip {
+    justify-content: center;
+    text-align: center;
+    padding: 0 8px;
+    line-height: 1.2;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  :root[data-font="xlarge"] .chips { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* "其他不舒服"折叠区（05 §3 症状分组）：标题为 48px 可点行，展开后显示其余症状 */
 .symptoms-more { margin-top: 8px; }
 .symptoms-more > summary {
