@@ -154,3 +154,15 @@ test('T-E2E-FR-ALERT-07 首页今日状态：录入后当前时段标记为 ✓�
   await resultCard(page).getByRole('button', { name: '知道了' }).click();
   await expect(page.locator('#today-status')).toContainText(`${key} ✓`);
 });
+
+test('T-E2E-24 录入页两处早/午/晚文案区分：顶部为"今天已记录："，时段单选标题为"这条记录属于"', async ({ page }) => {
+  await page.goto('/tavr/');
+  await expect(page.locator('#today-status')).toHaveText(/^今天已记录：早 [✓○]　午 [✓○]　晚 [✓○]$/);
+  const group = page.getByRole('radiogroup', { name: '这条记录属于' });
+  await expect(group).toBeVisible();
+  await expect(page.locator('#period-title')).toBeVisible();
+  await expect(page.locator('#period-title')).toHaveText('这条记录属于');
+  for (const name of ['早', '午', '晚']) {
+    await expect(group.getByRole('radio', { name, exact: true })).toBeVisible();
+  }
+});

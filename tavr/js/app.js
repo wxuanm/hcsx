@@ -68,7 +68,7 @@ async function start() {
     // FR-ALERT-07：今天早 / 午 / 晚是否已录入（文本只用 textContent）
     const p = todayPeriods(all, new Date());
     const mark = (on) => (on ? '✓' : '○');
-    todayEl.textContent = `今天：早 ${mark(p.morning)}　午 ${mark(p.noon)}　晚 ${mark(p.evening)}`;
+    todayEl.textContent = `今天已记录：早 ${mark(p.morning)}　午 ${mark(p.noon)}　晚 ${mark(p.evening)}`;
     if (banners) banners.refresh();
     if (onboarding) await onboarding.refresh();
   };
