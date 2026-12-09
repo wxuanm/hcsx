@@ -68,21 +68,27 @@
         </div>
       </fieldset>
 
-      <fieldset class="group">
+      <fieldset class="group" id="symptoms-group">
         <legend>有没有以下不舒服？（可多选）</legend>
+        <!-- 症状分组（05 §3）：今日无不适与紧急症状常显，其余收在"其他不舒服"中 -->
         <div class="chips" id="symptoms">
           <label class="chip chip-none"><input type="checkbox" name="symptoms" value="none"><span class="tick" aria-hidden="true">✓</span>今日无以上不适</label>
-          <label class="chip"><input type="checkbox" name="symptoms" value="dyspnea"><span class="tick" aria-hidden="true">✓</span>气短/憋气</label>
-          <label class="chip"><input type="checkbox" name="symptoms" value="edema"><span class="tick" aria-hidden="true">✓</span>下肢水肿</label>
-          <label class="chip"><input type="checkbox" name="symptoms" value="dizziness"><span class="tick" aria-hidden="true">✓</span>头晕/眼前发黑</label>
           <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="syncope"><span class="tick" aria-hidden="true">✓</span>晕倒</label>
           <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="chest_pain"><span class="tick" aria-hidden="true">✓</span>胸痛/胸闷</label>
-          <label class="chip"><input type="checkbox" name="symptoms" value="palpitation"><span class="tick" aria-hidden="true">✓</span>心慌/心跳不齐</label>
-          <label class="chip"><input type="checkbox" name="symptoms" value="puncture_site"><span class="tick" aria-hidden="true">✓</span>穿刺口异常</label>
-          <label class="chip"><input type="checkbox" name="symptoms" value="bleeding"><span class="tick" aria-hidden="true">✓</span>出血</label>
           <label class="chip chip-urgent"><input type="checkbox" name="symptoms" value="stroke_signs"><span class="tick" aria-hidden="true">✓</span>肢体无力/口歪/说话不清</label>
-          <label class="chip"><input type="checkbox" name="symptoms" value="other"><span class="tick" aria-hidden="true">✓</span>其他</label>
         </div>
+        <details id="symptoms-more" class="symptoms-more">
+          <summary>其他不舒服（点开选择）</summary>
+          <div class="chips">
+            <label class="chip"><input type="checkbox" name="symptoms" value="dyspnea"><span class="tick" aria-hidden="true">✓</span>气短/憋气</label>
+            <label class="chip"><input type="checkbox" name="symptoms" value="edema"><span class="tick" aria-hidden="true">✓</span>下肢水肿</label>
+            <label class="chip"><input type="checkbox" name="symptoms" value="dizziness"><span class="tick" aria-hidden="true">✓</span>头晕/眼前发黑</label>
+            <label class="chip"><input type="checkbox" name="symptoms" value="palpitation"><span class="tick" aria-hidden="true">✓</span>心慌/心跳不齐</label>
+            <label class="chip"><input type="checkbox" name="symptoms" value="puncture_site"><span class="tick" aria-hidden="true">✓</span>穿刺口异常</label>
+            <label class="chip"><input type="checkbox" name="symptoms" value="bleeding"><span class="tick" aria-hidden="true">✓</span>出血</label>
+            <label class="chip"><input type="checkbox" name="symptoms" value="other"><span class="tick" aria-hidden="true">✓</span>其他</label>
+          </div>
+        </details>
         <div id="emergency-inline" class="emergency-inline" hidden>
           <p class="emergency-text">选中了需要紧急处理的症状，建议立即拨打 120。</p>
           <a class="sos" href="tel:120">📞 拨打 120</a>

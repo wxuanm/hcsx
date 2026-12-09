@@ -47,6 +47,8 @@ export function bindEntry({
     repeatPanel: $('repeat-panel'),
     repeatKeep: $('repeat-keep'),
     repeatCancel: $('repeat-cancel'),
+    symptomsMore: $('symptoms-more'),
+    symptomsMoreSummary: $('symptoms-more').querySelector('summary'),
   };
 
   /** 超范围待确认的原始输入（确认后再保存） */
@@ -78,6 +80,9 @@ export function bindEntry({
     });
 
     const sel = selectedSymptoms();
+    // 症状分组（05 §3）："其他不舒服"标题显示其中已选项数（收起时也能看到）
+    const moreCount = [...el.symptomsMore.querySelectorAll('input[name="symptoms"]')].filter((b) => b.checked).length;
+    el.symptomsMoreSummary.textContent = moreCount > 0 ? `其他不舒服（已选 ${moreCount} 项）` : '其他不舒服（点开选择）';
     el.emergencyInline.hidden = !sel.some((c) => EMERGENCY_CODES.includes(c));
     el.strokeWrap.hidden = !sel.includes('stroke_signs');
     el.otherWrap.hidden = !sel.includes('other');
@@ -281,6 +286,7 @@ export function bindEntry({
     symptomBoxes().forEach((b) => {
       b.checked = false;
     });
+    el.symptomsMore.open = false;
     syncSymptoms(null);
     fillNow();
   }

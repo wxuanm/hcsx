@@ -163,10 +163,12 @@ a:focus-visible,
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   position: relative;
+  box-sizing: border-box; /* 高度 48px 含边框与内边距（05 §3），不再额外加高 */
   display: inline-flex;
   align-items: center;
   min-height: 48px;
-  padding: 8px 14px;
+  padding: 0 14px;
+  line-height: 1.25;
   font-size: 18px;
   border: 2px solid #7A7A7A;
   border-radius: 24px;
@@ -185,6 +187,22 @@ a:focus-visible,
 .chip:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
 .chip-urgent:has(input:checked) { border-color: var(--urgent-bg); background: #FBE9E7; color: var(--urgent-bg); }
 .chip-none { border-style: dashed; }
+/* "其他不舒服"折叠区（05 §3 症状分组）：标题为 48px 可点行，展开后显示其余症状 */
+.symptoms-more { margin-top: 8px; }
+.symptoms-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  list-style: none;
+}
+.symptoms-more > summary::-webkit-details-marker { display: none; }
+.symptoms-more > summary::before { content: "▸"; margin-right: 8px; }
+.symptoms-more[open] > summary::before { content: "▾"; }
+.symptoms-more > summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
 /* 红色拨号按钮：常驻与症状联动（FR-ENTRY-14） */
 .sos {

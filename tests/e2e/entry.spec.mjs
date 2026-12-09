@@ -3,6 +3,11 @@ import { test, expect } from '@playwright/test';
 
 const field = (page, name) => page.getByLabel(name, { exact: true });
 const symptom = (page, name) => page.getByRole('checkbox', { name, exact: true });
+/** "其他不舒服"折叠区（05 §3 症状分组） */
+const moreSummary = (page) => page.locator('#symptoms-more > summary');
+const openMore = async (page) => {
+  if (!(await page.locator('#symptoms-more').evaluate((d) => d.open))) await moreSummary(page).click();
+};
 const save = (page) => page.getByRole('button', { name: '保存', exact: true });
 const resultCard = (page) => page.getByRole('status', { name: '保存结果' });
 const urgent = (page) => page.getByRole('alertdialog', { name: '紧急提示' });
@@ -75,6 +80,7 @@ test('T-E2E-14 选中胸痛/胸闷 → 症状区下方立即出现红色 [拨打
 
 test('T-E2E-15 选中"今日无以上不适" → 其他症状被禁用；再选任一其他症状 → "今日无以上不适"自动取消', async ({ page }) => {
   await page.goto('/tavr/');
+  await openMore(page);
   await symptom(page, '今日无以上不适').check();
   await expect(symptom(page, '头晕/眼前发黑')).toBeDisabled();
   await symptom(page, '今日无以上不适').uncheck();
@@ -92,6 +98,7 @@ test('T-E2E-16 只勾选头晕、不填指标 → 保存成功；未勾选且未
   await expect(page.locator('#form-error')).toContainText('请至少填写一项指标');
   await expect(page.locator('#records .record')).toHaveCount(0);
 
+  await openMore(page);
   await symptom(page, '头晕/眼前发黑').check();
   await save(page).click();
   await expect(resultCard(page)).toContainText('头晕或眼前发黑');
@@ -171,6 +178,7 @@ test('T-E2E-25 录入页血压标签为高压/低压；症状名称通俗（眼�
   await page.goto('/tavr/');
   await expect(field(page, '高压（收缩压，mmHg）')).toBeVisible();
   await expect(field(page, '低压（舒张压，mmHg）')).toBeVisible();
+  await openMore(page);
   for (const name of ['头晕/眼前发黑', '晕倒', '心慌/心跳不齐']) {
     await expect(symptom(page, name)).toBeVisible();
   }
@@ -297,4 +305,35 @@ test('T-E2E-28 编辑页排列与录入页相同（桌面三列、移动端标�
   expectMobile(await measureLayout(page, form, '编辑：'));
   await page.setViewportSize({ width: 1024, height: 800 });
   expectDesktop(await measureLayout(page, form, '编辑：'));
+});
+
+test('T-E2E-29 症状分组：紧急症状常显，其余收在"其他不舒服"中；收起时显示已选项数；保存后恢复收起', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto('/tavr/');
+  for (const name of ['今日无以上不适', '晕倒', '胸痛/胸闷', '肢体无力/口歪/说话不清']) {
+    await expect(symptom(page, name)).toBeVisible();
+  }
+  const hidden = ['气短/憋气', '下肢水肿', '头晕/眼前发黑', '心慌/心跳不齐', '穿刺口异常', '出血', '其他'];
+  for (const name of hidden) await expect(symptom(page, name)).toBeHidden();
+  await expect(moreSummary(page)).toHaveText('其他不舒服（点开选择）');
+
+  const group = page.locator('#symptoms-group');
+  expect((await group.boundingBox()).height).toBeLessThanOrEqual(240);
+  const chip = await page.locator('#symptoms .chip').first().boundingBox();
+  expect(Math.abs(chip.height - 48)).toBeLessThanOrEqual(1);
+
+  await moreSummary(page).click();
+  for (const name of hidden) await expect(symptom(page, name)).toBeVisible();
+  await symptom(page, '头晕/眼前发黑').check();
+  await symptom(page, '出血').check();
+  await moreSummary(page).click();
+  await expect(symptom(page, '出血')).toBeHidden();
+  await expect(moreSummary(page)).toHaveText('其他不舒服（已选 2 项）');
+
+  await save(page).click();
+  await resultCard(page).getByRole('button', { name: '知道了' }).click();
+  await expect(moreSummary(page)).toHaveText('其他不舒服（点开选择）');
+  await expect(page.locator('#symptoms-more')).not.toHaveAttribute('open', '');
+  await moreSummary(page).click();
+  await expect(symptom(page, '出血')).not.toBeChecked();
 });
