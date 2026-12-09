@@ -9,6 +9,7 @@ import {
   calendarDaysBetween,
   postOpDay,
   ageOf,
+  toInputValue,
 } from '../../tavr/js/core/dates.js';
 
 import { onboardingDue, postOpLine } from '../../tavr/js/core/onboarding.js';
@@ -97,4 +98,9 @@ test('术后天数行：未设置 → null；设置后 → "术后第 N 天"（�
   assert.equal(postOpLine({ surgeryDate: null, today }), null);
   assert.equal(postOpLine({ surgeryDate: '2026-11-20', today }), '术后第 18 天');
   assert.equal(postOpLine({ surgeryDate: '2026-12-08', today }), '术后第 0 天');
+});
+
+test('T-DATE-07 toInputValue 输出本地 YYYY-MM-DDTHH:mm（datetime-local 预填），不含秒', () => {
+  assert.equal(toInputValue(new Date(2026, 11, 9, 8, 15, 42)), '2026-12-09T08:15');
+  assert.equal(toInputValue(new Date(2027, 0, 3, 0, 5, 0)), '2027-01-03T00:05');
 });

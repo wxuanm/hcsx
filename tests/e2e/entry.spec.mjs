@@ -179,3 +179,31 @@ test('T-E2E-25 录入页血压标签为高压/低压；症状名称通俗（眼�
     expect(text.includes(word), `页面不应出现"${word}"`).toBe(false);
   }
 });
+
+test('T-E2E-26 测量时间预填当前时间，可改；"今天已记录"在测量时间块内；保存后恢复为当前时间', async ({ page }) => {
+  await page.goto('/tavr/');
+  const input = field(page, '时间');
+  const diffMin = async () => {
+    const v = await input.inputValue();
+    expect(v).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    return Math.abs(new Date(v).getTime() - Date.now()) / 60_000;
+  };
+  expect(await diffMin()).toBeLessThanOrEqual(1);
+
+  const block = page.getByRole('group', { name: '测量时间' });
+  await expect(block.locator('#today-status')).toBeVisible();
+  await expect(block.getByRole('radiogroup', { name: '这条记录属于' })).toBeVisible();
+
+  const y = new Date(Date.now() - 86_400_000);
+  const pad = (n) => String(n).padStart(2, '0');
+  const yKey = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
+  await input.fill(`${yKey}T08:00`);
+  await expect(page.getByRole('radio', { name: '早', exact: true })).toBeChecked();
+  await field(page, '高压（收缩压，mmHg）').fill('120');
+  await save(page).click();
+  await resultCard(page).getByRole('button', { name: '知道了' }).click();
+  expect(await diffMin()).toBeLessThanOrEqual(1);
+
+  await page.getByRole('link', { name: '记录' }).click();
+  await expect(page.locator('#records .record').first()).toContainText(`${yKey} 08:00（早）`);
+});

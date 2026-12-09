@@ -31,9 +31,23 @@
       </div>
     </div>
     <p id="post-op-day" class="card muted" hidden></p>
-    <p id="today-status" class="card today" aria-live="polite">今天已记录：早 ○　午 ○　晚 ○</p>
-
     <form id="entry-form" class="card" novalidate>
+      <fieldset class="group time-block">
+        <legend>测量时间</legend>
+        <label class="field">
+          <span class="field-label">时间</span>
+          <input name="measuredAt" class="field-input" type="datetime-local">
+        </label>
+        <span id="period-title" class="field-label">这条记录属于</span>
+        <div class="radio-row" role="radiogroup" aria-labelledby="period-title">
+          <label class="radio"><input type="radio" name="period" value="morning"> 早</label>
+          <label class="radio"><input type="radio" name="period" value="noon"> 午</label>
+          <label class="radio"><input type="radio" name="period" value="evening"> 晚</label>
+        </div>
+        <p class="muted">时段按测量时间自动判定：<span id="period-label">—</span>（可手动修改）</p>
+        <p id="today-status" class="today" aria-live="polite">今天已记录：早 ○　午 ○　晚 ○</p>
+      </fieldset>
+
       <fieldset class="group">
         <legend>测量数值</legend>
         <div class="grid-2">
@@ -58,21 +72,6 @@
             <input name="temp" class="field-input" type="text" inputmode="decimal" autocomplete="off">
           </label>
         </div>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend>测量时间</legend>
-        <label class="field">
-          <span class="field-label">时间</span>
-          <input name="measuredAt" class="field-input" type="datetime-local">
-        </label>
-        <span id="period-title" class="field-label">这条记录属于</span>
-        <div class="radio-row" role="radiogroup" aria-labelledby="period-title">
-          <label class="radio"><input type="radio" name="period" value="morning"> 早</label>
-          <label class="radio"><input type="radio" name="period" value="noon"> 午</label>
-          <label class="radio"><input type="radio" name="period" value="evening"> 晚</label>
-        </div>
-        <p class="muted">时段按测量时间自动判定：<span id="period-label">—</span>（可手动修改）</p>
       </fieldset>
 
       <fieldset class="group">

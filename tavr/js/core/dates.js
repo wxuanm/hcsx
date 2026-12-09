@@ -30,6 +30,11 @@ export function toLocalIso(date) {
   );
 }
 
+/** FR-ENTRY-02：datetime-local 输入框的值 `YYYY-MM-DDTHH:mm`（本地时间，不含秒） */
+export function toInputValue(date) {
+  return `${localDateKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /** 本地时间显示 `YYYY-MM-DD HH:mm` */
 export function formatLocalDateTime(iso) {
   const d = new Date(iso);

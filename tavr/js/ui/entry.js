@@ -1,7 +1,7 @@
 // 录入页控制器（05 §3）。收集表单、呈现结果；校验与预警在 core/entry.js，写库经注入的仓库。
 import { prepareRecord } from '../core/entry.js';
 import { hasRecentRecord } from '../core/status.js';
-import { periodOf, toLocalIso } from '../core/dates.js';
+import { periodOf, toLocalIso, toInputValue } from '../core/dates.js';
 import { DEFAULT_THRESHOLDS } from '../core/thresholds.js';
 import { renderResult } from './result.js';
 import { showUrgent } from './urgent.js';
@@ -85,6 +85,21 @@ export function bindEntry({
     el.otherWrap.hidden = !sel.includes('other');
   }
 
+  // ---- 测量时间（FR-ENTRY-02：预填当前时间，可修改）----
+  // 用户没改过时，时间框跟随当前时间（定时与页面重新可见时刷新），保存时取保存那一刻；改过后不再自动更新，直到清空表单。
+  let timeTouched = false;
+  function fillNow() {
+    form.elements.measuredAt.value = toInputValue(now());
+    updatePeriod();
+  }
+  function refreshNow() {
+    if (!timeTouched) fillNow();
+  }
+  setInterval(refreshNow, 30_000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshNow();
+  });
+
   // ---- 时段（FR-ENTRY-03：自动判定，可手动修改）----
   // 未手动选择时，时段随测量时间自动变化；手动选择后不再自动变化，直到清空表单。
   let periodTouched = false;
@@ -106,7 +121,10 @@ export function bindEntry({
   form.addEventListener('change', (event) => {
     const t = event.target;
     if (t.name === 'symptoms') syncSymptoms(t);
-    if (t.name === 'measuredAt') updatePeriod();
+    if (t.name === 'measuredAt') {
+      timeTouched = form.elements.measuredAt.value !== '';
+      updatePeriod();
+    }
     if (t.name === 'period') {
       periodTouched = true;
       el.periodLabel.textContent = PERIOD_LABEL[t.value];
@@ -115,10 +133,12 @@ export function bindEntry({
 
   // ---- 读取与提交 ----
   function readRaw() {
+    refreshNow();
     const raw = {};
     for (const k of INDICATORS) raw[k] = form.elements[k].value;
     raw.symptoms = selectedSymptoms();
-    raw.measuredAt = form.elements.measuredAt.value
+    // 未改过时间：按保存那一刻（含秒）；改过：按用户选的时间；被清空：按当前时间
+    raw.measuredAt = timeTouched && form.elements.measuredAt.value
       ? toLocalIso(new Date(form.elements.measuredAt.value))
       : undefined;
     raw.strokeOnsetAt = form.elements.strokeOnsetAt.value
@@ -249,7 +269,7 @@ export function bindEntry({
 
   function clearForm() {
     for (const k of INDICATORS) form.elements[k].value = '';
-    form.elements.measuredAt.value = '';
+    timeTouched = false;
     periodTouched = false;
     form.elements.strokeOnsetAt.value = '';
     form.elements.symptomOther.value = '';
@@ -258,12 +278,12 @@ export function bindEntry({
       b.checked = false;
     });
     syncSymptoms(null);
-    updatePeriod();
+    fillNow();
   }
 
   // 初始化
   syncSymptoms(null);
-  updatePeriod();
+  fillNow();
 
   return { clearForm };
 }
