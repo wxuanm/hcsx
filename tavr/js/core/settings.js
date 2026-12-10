@@ -3,6 +3,9 @@ import { DEFAULT_THRESHOLDS } from './thresholds.js';
 
 export const SCHEMA_VERSION = 1;
 
+/** 界面字号档（FR-SET-04、03 §3）：标准 / 大（默认）/ 特大 */
+export const FONT_SCALES = Object.freeze(['normal', 'large', 'xlarge']);
+
 /** 02 §5 可调范围（设置页输入的合法区间） */
 export const THRESHOLD_RANGES = Object.freeze({
   'hr.urgentLow': { min: 30, max: 60 },
@@ -96,7 +99,7 @@ export function normalizeSettings(stored) {
     ...stored,
     patient: { ...base.patient, ...(stored.patient ?? {}) },
     medications: Array.isArray(stored.medications) ? stored.medications : [],
-    ui: { ...base.ui, ...(stored.ui ?? {}) },
+    ui: { ...base.ui, ...(stored.ui ?? {}), fontScale: FONT_SCALES.includes(stored.ui?.fontScale) ? stored.ui.fontScale : base.ui.fontScale },
     thresholds,
   };
 }

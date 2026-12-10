@@ -7,11 +7,12 @@ import { CURRENT_SCHEMA_VERSION } from '../core/backup.js';
  * @param {object} deps
  * @param {{ listAll: () => Promise<object[]> }} deps.records
  * @param {{ markBackedUp: (iso: string) => Promise<void> }} deps.meta
+ * @param {object} deps.settings   当前设置（03 §7：备份包含完整 Settings 对象；FR-BACKUP-01）
  * @param {() => Date} [deps.now]
  * @param {string} [deps.appVersion]
  * @returns {Promise<{ok: true, filename: string, blob: Blob, count: number} | {ok: false, error: string}>}
  */
-export async function exportBackup({ pw, pw2, records, meta, now = () => new Date(), appVersion = '' }) {
+export async function exportBackup({ pw, pw2, records, meta, settings, now = () => new Date(), appVersion = '' }) {
   const check = validatePassword(pw, pw2);
   if (!check.ok) return { ok: false, error: check.error };
 
@@ -21,7 +22,7 @@ export async function exportBackup({ pw, pw2, records, meta, now = () => new Dat
     schemaVersion: CURRENT_SCHEMA_VERSION,
     exportedAt: stamp.toISOString(),
     appVersion,
-    settings: {},
+    settings,
     records: list,
   };
 

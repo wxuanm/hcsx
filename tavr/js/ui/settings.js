@@ -7,12 +7,13 @@ import { persistenceLabel } from '../store/persist.js';
  * @param {object} deps
  * @param {HTMLFormElement} deps.form        #backup-form
  * @param {{ listAll: Function }} deps.records
+ * @param {() => Promise<object>} deps.loadSettings  取当前设置（随备份保存，FR-BACKUP-01）
  * @param {{ markBackedUp: Function, get: Function }} deps.meta
  * @param {() => Promise<string>} deps.persistState  返回 'granted'|'denied'|'unsupported'
  * @param {string} deps.appVersion
  * @param {(iso: string|undefined) => void} [deps.onExported]
  */
-export function bindSettings({ form, records, meta, persistState, appVersion, onExported = () => {} }) {
+export function bindSettings({ form, records, meta, loadSettings, persistState, appVersion, onExported = () => {} }) {
   const $ = (id) => document.getElementById(id);
   const persistEl = $('persist-status');
   const lastEl = $('last-backup');
@@ -50,6 +51,7 @@ export function bindSettings({ form, records, meta, persistState, appVersion, on
       pw2,
       records,
       meta,
+      settings: await loadSettings(),
       appVersion,
     });
     // 密码用完即清空，不留在表单中

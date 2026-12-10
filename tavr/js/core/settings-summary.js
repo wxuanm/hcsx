@@ -1,7 +1,7 @@
 // 设置页折叠卡片的摘要文案与默认展开规则（05 §7、T-MODEL-23）。纯函数，today 注入。
 import { localDateKey, postOpDay } from './dates.js';
 
-const FONT_LABEL = { normal: '标准', large: '大', xlarge: '特大' };
+export const FONT_LABEL = { normal: '标准', large: '大', xlarge: '特大' };
 
 /**
  * @param {{settings: object, recordCount: number, lastBackupAt: string|null|undefined, version: string, today: Date}} p

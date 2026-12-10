@@ -124,3 +124,10 @@ test('T-MODEL-12 回归：hr.low=35 在范围内，但与默认紧急下限 40 �
   assert.equal(r.ok, false);
   assert.ok(r.errors['hr.low']);
 });
+
+test('T-MODEL-24 界面字号档非法或缺失时回退为"大"；合法值保留（FR-SET-04）', () => {
+  assert.equal(normalizeSettings({ ui: { fontScale: 'huge' } }).ui.fontScale, 'large');
+  assert.equal(normalizeSettings({ ui: { fontScale: undefined } }).ui.fontScale, 'large');
+  assert.equal(normalizeSettings({ ui: { fontScale: 'normal' } }).ui.fontScale, 'normal');
+  assert.equal(normalizeSettings({ ui: { fontScale: 'xlarge' } }).ui.fontScale, 'xlarge');
+});

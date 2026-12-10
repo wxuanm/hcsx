@@ -10,8 +10,9 @@ const INDICATORS = ['sys', 'dia', 'hr', 'weight', 'temp'];
  * @param {{ get: Function, put: Function, listAll: Function }} deps.records
  * @param {() => Date} [deps.now]
  * @param {(id: string) => void} deps.onDone  保存或取消后回到记录页
+ * @param {(hash: string) => void} deps.onLeave  用户确认放弃修改后，前往被拦截的目标（hash）
  */
-export function bindEdit({ form, records, now = () => new Date(), thresholds = () => DEFAULT_THRESHOLDS, onDone }) {
+export function bindEdit({ form, records, now = () => new Date(), thresholds = () => DEFAULT_THRESHOLDS, onDone, onLeave = () => {} }) {
   const errorEl = document.getElementById('edit-error');
   const cancel = document.getElementById('edit-cancel');
   let current = null;
@@ -27,7 +28,48 @@ export function bindEdit({ form, records, now = () => new Date(), thresholds = (
     form.elements.note.value = rec.note ?? '';
     errorEl.hidden = true;
     errorEl.textContent = '';
+    leavePanel.hidden = true;
+    pendingLeave = null;
   }
+
+  /* ---- 离开前确认（05 §5）：有未保存修改时，切页先确认 ---- */
+  const leavePanel = document.getElementById('edit-leave');
+  const leaveDiscard = document.getElementById('edit-leave-discard');
+  const leaveStay = document.getElementById('edit-leave-stay');
+  /** 被拦截的离开目标（hash），确认"放弃修改"后再前往 */
+  let pendingLeave = null;
+
+  /** 表单是否与进入时（已保存的记录）不同 */
+  function isDirty() {
+    if (!current) return false;
+    for (const k of INDICATORS) {
+      if (form.elements[k].value !== String(current[k] ?? '')) return true;
+    }
+    return form.elements.note.value !== (current.note ?? '');
+  }
+
+  /** 路由层调用：返回 true 表示应拦截本次离开（已显示确认面板） */
+  function interceptLeave(targetHash) {
+    if (!current || !isDirty()) return false;
+    pendingLeave = targetHash;
+    leavePanel.hidden = false;
+    leaveStay.focus();
+    return true;
+  }
+
+  leaveDiscard.addEventListener('click', () => {
+    const target = pendingLeave;
+    current = null;
+    pendingLeave = null;
+    leavePanel.hidden = true;
+    if (target !== null) onLeave(target);
+  });
+
+  leaveStay.addEventListener('click', () => {
+    pendingLeave = null;
+    leavePanel.hidden = true;
+    form.elements[INDICATORS.find((k) => !form.elements[k].value) ?? 'sys'].focus();
+  });
 
   const confirmPanel = document.getElementById('edit-confirm');
   const confirmText = document.getElementById('edit-confirm-text');
@@ -92,11 +134,12 @@ export function bindEdit({ form, records, now = () => new Date(), thresholds = (
   });
 
   cancel.addEventListener('click', () => {
+    if (interceptLeave('#/records')) return;
     current = null;
     pendingRaw = null;
     confirmPanel.hidden = true;
     onDone();
   });
 
-  return { open };
+  return { open, interceptLeave, isDirty: () => isDirty() };
 }

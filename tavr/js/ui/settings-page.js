@@ -6,7 +6,7 @@ import {
   applyPacemakerSuggestion,
   restoreDefaults,
 } from '../core/settings.js';
-import { settingsSummaries, patientOpenByDefault } from '../core/settings-summary.js';
+import { settingsSummaries, patientOpenByDefault, FONT_LABEL } from '../core/settings-summary.js';
 
 const THRESHOLD_LABELS = {
   'hr.urgentLow': ['心率紧急下限', '次/分'],
@@ -88,19 +88,20 @@ export function bindSettingsPage(deps) {
       if (n) n.textContent = text;
     }
 
+    // 展开状态在读完数据后一次性设定（不先收起再展开）：每次进入设置页，卡片的默认展开规则
+    // 重新生效（05 §7）。reset() 只清除首次标记，不直接改 open，避免出现收起的中间态。
     if (!initialized) {
       initialized = true;
-      card('patient').open = patientOpenByDefault(current);
+      for (const d of root.querySelectorAll('details[data-card]')) {
+        d.open = d.dataset.card === 'patient' ? patientOpenByDefault(current) : false;
+      }
     }
     if (opts.focus && card(opts.focus)) card(opts.focus).open = true;
   }
 
-  /** 重新进入设置页：全部收起，恢复默认展开规则 */
+  /** 重新进入设置页：恢复默认展开规则（下次 render 时一次性设定，见 render） */
   function reset() {
     initialized = false;
-    root.querySelectorAll('details[data-card]').forEach((d) => {
-      d.open = false;
-    });
   }
 
   /* ---- 患者信息（FR-SET-01）：只保存有效字段；不做与阈值的联动写入 ---- */
@@ -174,7 +175,7 @@ export function bindSettingsPage(deps) {
         err.hidden = false;
         return;
       }
-      await commit(next);
+      await commit(next, ['patient']);
     });
 
     // 一键应用：只修改数值，不改来源（FR-ALERT-05）
@@ -187,7 +188,7 @@ export function bindSettingsPage(deps) {
           showThresholdErrors(r.errors);
           return;
         }
-        await commit(next);
+        await commit(next, ['patient', 'thresholds']);
       });
     }
     return [form];
@@ -237,11 +238,11 @@ export function bindSettingsPage(deps) {
         showThresholdErrors(r.errors, form);
         return;
       }
-      await commit({ ...current, thresholds });
+      await commit({ ...current, thresholds }, ['thresholds']);
     });
 
     restore.addEventListener('click', async () => {
-      await commit(restoreDefaults(current));
+      await commit(restoreDefaults(current), ['thresholds']);
     });
     return [form];
   }
@@ -306,7 +307,9 @@ export function bindSettingsPage(deps) {
     status.textContent = '';
   }
 
-  /* ---- 显示（FR-SET-04）：字号标准 / 大 / 特大，默认大；即时生效并保存 ---- */
+  /* ---- 显示（FR-SET-04）：字号标准 / 大 / 特大，默认大；即时生效并保存 ----
+     只保存字号本身，不重绘其它卡片：重绘会用已保存的数据覆盖患者信息、用药、阈值中
+     尚未保存的输入（T-E2E-36）。 */
   function bindFontScale(s) {
     const radios = root.querySelectorAll('input[name="fontScale"]');
     radios.forEach((r) => {
@@ -314,7 +317,11 @@ export function bindSettingsPage(deps) {
       r.onchange = async () => {
         if (!r.checked) return;
         applyFontScale(r.value);
-        await commit({ ...current, ui: { ...current.ui, fontScale: r.value } });
+        const saved = await repo.save({ ...current, ui: { ...current.ui, fontScale: r.value } });
+        current = saved;
+        onChange(saved);
+        const sum = root.querySelector('[data-summary="font"]');
+        if (sum) sum.textContent = FONT_LABEL[r.value];
       };
     });
   }
@@ -332,7 +339,7 @@ export function bindSettingsPage(deps) {
           del.type = 'button';
           del.addEventListener('click', async () => {
             const next = { ...current, medications: current.medications.filter((_, i) => i !== idx) };
-            await commit(next);
+            await commit(next, ['meds']);
           });
           li.append(del);
           return li;
@@ -359,7 +366,7 @@ export function bindSettingsPage(deps) {
         ...current,
         medications: [...current.medications, { id: crypto.randomUUID(), name: n, dosage: dosage.value.trim().slice(0, 60) }],
       };
-      await commit(next);
+      await commit(next, ['meds']);
     });
     wrap.append(list, form);
     return [wrap];
@@ -385,11 +392,37 @@ export function bindSettingsPage(deps) {
     return null;
   }
 
-  async function commit(next) {
+  /**
+   * 保存并刷新。只重建 sections 指定的卡片内容（data-section），其它卡片的表单保持不变，
+   * 因此它们中未保存的输入不会被清空（T-E2E-36、T-E2E-37）。
+   * 摘要与当前设置总是刷新（它们不含用户输入）。
+   * @param {object} next
+   * @param {string[]} sections 需要重建的 data-section 名称
+   */
+  async function commit(next, sections = []) {
     const saved = await repo.save(next);
     current = saved;
     onChange(saved);
-    await render();
+    const builders = {
+      patient: () => patientFields(current),
+      thresholds: () => thresholdFields(current),
+      meds: () => medFields(current),
+    };
+    for (const key of sections) {
+      root.querySelector(`[data-section="${key}"]`).replaceChildren(...builders[key]());
+    }
+    await refreshSummaries();
+  }
+
+  /** 只刷新摘要文字（不重建任何表单） */
+  async function refreshSummaries() {
+    const count = await recordCount();
+    const last = await lastBackupAt();
+    const sums = settingsSummaries({ settings: current, recordCount: count, lastBackupAt: last ?? null, version: appVersion, today: now() });
+    for (const [key, text] of Object.entries(sums)) {
+      const n = root.querySelector(`[data-summary="${key}"]`);
+      if (n) n.textContent = text;
+    }
   }
 
   return { render, reset };
