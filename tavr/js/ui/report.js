@@ -104,7 +104,7 @@ export function bindReport({ root, listRecords, loadSettings, now = () => new Da
     }
 
     body.append(statsTable(recs));
-    body.append(thumbnails(recs, range, settings));
+    body.append(thumbnails(recs, range, settings, all));
     body.append(coverageBlock(recs, range));
     body.append(symptomBlock(recs));
     body.append(thresholdBlock(recs, settings));
@@ -169,12 +169,12 @@ export function bindReport({ root, listRecords, loadSettings, now = () => new Da
   }
 
   /** 四张缩略图（FR-REPORT-04）：与趋势页同一绘图模块 */
-  function thumbnails(recs, range, settings) {
+  function thumbnails(recs, range, settings, all) {
     const grid = el('div', 'thumb-grid');
     const t = thresholdsOnly(settings);
     const ticks = xTicks({ from: range.from, to: range.to, span: '30d' });
     for (const c of CHARTS) {
-      const card = renderChartCard(c, recs, t, ticks, range.from, range.to);
+      const card = renderChartCard(c, recs, t, ticks, range.from, range.to, all);
       card.dataset.thumb = c.name;
       grid.append(card);
     }

@@ -266,3 +266,20 @@ export function weightChange(records, days, nowIso, currentWeight) {
   const delta = currentWeight == null ? null : Math.round((currentWeight - min) * 10) / 10;
   return { min, delta };
 }
+
+/**
+ * 体重图下方两行（FR-TREND-04、T-CHART-17）：3 天与 wt.gain3d、7 天与 wt.gain7d 比较（与 AR-WT-01/02 一致）。
+ * @param {object[]} records  全部记录（基准不受所选时间范围限制）
+ * @param {{measuredAt: string, weight: number}} latest  最新一条有体重的记录
+ * @param {object} t  当前阈值
+ * @returns {{label: string, delta: number|null, over: boolean}[]}
+ */
+export function weightChangeLines(records, latest, t) {
+  return [
+    { label: '较近 3 天最低值', days: 3, key: 'wt.gain3d' },
+    { label: '较近 7 天最低值', days: 7, key: 'wt.gain7d' },
+  ].map(({ label, days, key }) => {
+    const { delta } = weightChange(records, days, latest.measuredAt, latest.weight);
+    return { label, delta, over: delta != null && delta >= t[key] };
+  });
+}

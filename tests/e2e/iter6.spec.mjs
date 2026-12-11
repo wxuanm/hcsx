@@ -199,3 +199,20 @@ test('T-E2E-41 缺测超过 36 小时折线断开；360px 宽、特大字号下�
   expect(r.inside).toBe(true);
   expect(r.noScroll).toBe(true);
 });
+
+test('T-E2E-42 体重：7 天行基准用到时间范围外的 D−7，并与 wt.gain7d 比较；3 天行与 wt.gain3d 比较', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(-7, 8, { weight: 60.0 }), row(0, 7, { weight: 61.6 })]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const w = page.locator('[data-chart="体重"]');
+  const line7 = w.locator('p', { hasText: '较近 7 天最低值' });
+  await expect(line7).toContainText('+1.6 kg');
+  await expect(line7).not.toContainText('⚠');
+  await expect(w.locator('p', { hasText: '较近 3 天最低值' })).toContainText('暂无可比记录');
+
+  await seed(page, [row(-2, 8, { weight: 60.0 }), row(0, 7, { weight: 61.6 })]);
+  await page.getByRole('link', { name: '录入', exact: true }).click();
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  await expect(w.locator('p', { hasText: '较近 3 天最低值' })).toContainText('+1.6 kg ⚠');
+  await expect(w.locator('p', { hasText: '较近 7 天最低值' })).not.toContainText('⚠');
+});

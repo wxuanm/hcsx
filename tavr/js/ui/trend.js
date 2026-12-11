@@ -1,5 +1,5 @@
 // 趋势页（05 §4、FR-TREND-01~04、FR-TREND-07~10）。数值全部由 core/chart.js 计算；SVG 仅用 createElementNS 与 textContent 生成（SEC-05、T-UI-XSS-01）。
-import { chartGeometry, xTicks, weightChange } from '../core/chart.js';
+import { chartGeometry, xTicks, weightChangeLines } from '../core/chart.js';
 import { localDateKey, shiftDateKey } from '../core/dates.js';
 
 // SVG 命名空间标识（不是网络地址，浏览器不发起请求）。T-PRIV-01 的白名单为空，故拼接书写。
@@ -75,8 +75,9 @@ function limitsFor(c, t) {
  * @param {{key: string, label: string}[]} ticks  X 轴刻度
  * @param {string} from    时间范围起始日期键
  * @param {string} to      时间范围结束日期键
+ * @param {object[]} [allRecs]  全部记录，用作体重变化的基准（FR-TREND-04：不受时间范围限制）；缺省时用 recs
  */
-export function renderChartCard(c, recs, t, ticks, from, to) {
+export function renderChartCard(c, recs, t, ticks, from, to, allRecs = recs) {
   const card = el('section', 'card chart-card');
   card.dataset.chart = c.name;
   card.append(el('h2', null, c.name));
@@ -128,8 +129,7 @@ export function renderChartCard(c, recs, t, ticks, from, to) {
   }
 
   if (c.name === '体重') {
-    card.append(weightLine('较近 3 天最低值', weightChange(recs, 3, latest.measuredAt, latest.weight), t));
-    card.append(weightLine('较近 7 天最低值', weightChange(recs, 7, latest.measuredAt, latest.weight), t));
+    for (const line of weightChangeLines(allRecs, latest, t)) card.append(weightLine(line));
   }
   return card;
 }
@@ -139,11 +139,10 @@ function latestValueText(c, r) {
   return `${r[c.fields[0]]} ${c.unit}`;
 }
 
-function weightLine(label, w, t) {
-  if (w.delta == null) return el('p', 'muted', `${label}：暂无可比记录`);
-  const over = w.delta >= t['wt.gain3d'];
-  const sign = w.delta >= 0 ? '+' : '';
-  return el('p', over ? 'weight-flag' : 'muted', `${label} ${sign}${w.delta.toFixed(1)} kg${over ? ' ⚠' : ''}`);
+function weightLine({ label, delta, over }) {
+  if (delta == null) return el('p', 'muted', `${label}：暂无可比记录`);
+  const sign = delta >= 0 ? '+' : '';
+  return el('p', over ? 'weight-flag' : 'muted', `${label} ${sign}${delta.toFixed(1)} kg${over ? ' ⚠' : ''}`);
 }
 
 function svgFor(c, geo, ticks) {
@@ -251,7 +250,7 @@ export function bindTrend({ root, listRecords, thresholds, now = () => new Date(
     const from = span === 'all' ? localDateKey(all[0].measuredAt) : shiftDateKey(to, -(SPAN_DAYS[span] - 1));
     const ticks = xTicks({ from, to, span });
 
-    for (const c of CHARTS) chartsEl.append(renderChartCard(c, recs, t, ticks, from, to));
+    for (const c of CHARTS) chartsEl.append(renderChartCard(c, recs, t, ticks, from, to, all));
   }
 
   return { render };

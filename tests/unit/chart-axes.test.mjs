@@ -178,3 +178,32 @@ test('T-CHART-06 7 天 / 30 天标签：首个与跨月首个写 月/日，其�
   assert.deepEqual(xTicks({ from: '2026-11-12', to: '2026-12-11', span: '30d' }).map((t) => t.label),
     ['11/16', '23', '30', '12/7']);
 });
+
+test('T-CHART-17 体重变化行：3 天与 wt.gain3d、7 天与 wt.gain7d 比较；四舍五入到 0.1 后比较', async () => {
+  const { weightChangeLines } = await import('../../tavr/js/core/chart.js');
+  const t = { 'wt.gain3d': 1.5, 'wt.gain7d': 2.5 };
+  const w = (d, weight) => ({ measuredAt: at(d), weight });
+  const latestOf = (recs) => recs.at(-1);
+  const run = (recs) => weightChangeLines(recs, latestOf(recs), t);
+
+  // 7 天 +1.6：未达 wt.gain7d 2.5 → 不标；3 天窗口内无更早记录 → 暂无可比
+  let [d3, d7] = run([w(2, 60.0), w(9, 61.6)]);
+  assert.equal(d3.delta, null);
+  assert.equal(d7.delta, 1.6);
+  assert.equal(d7.over, false, '7 天 +1.6 不应按 3 天阈值标 ⚠');
+  // 7 天 +2.5 → 标
+  [d3, d7] = run([w(2, 59.1), w(9, 61.6)]);
+  assert.equal(d7.delta, 2.5);
+  assert.equal(d7.over, true);
+  // 3 天 +1.5 → 标；+1.4 → 不标
+  [d3] = run([w(7, 60.1), w(9, 61.6)]);
+  assert.equal(d3.delta, 1.5);
+  assert.equal(d3.over, true);
+  [d3] = run([w(7, 60.2), w(9, 61.6)]);
+  assert.equal(d3.delta, 1.4);
+  assert.equal(d3.over, false);
+  // 浮点：61.6 − 60.1000000001 ≈ 1.4999… → 四舍五入为 1.5 → 标
+  [d3] = run([w(7, 60.1000000001), w(9, 61.6)]);
+  assert.equal(d3.over, true);
+  assert.deepEqual([d3.label, d7.label], ['较近 3 天最低值', '较近 7 天最低值']);
+});
