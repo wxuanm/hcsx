@@ -13,7 +13,7 @@ import {
 import { localDateKey, shiftDateKey } from '../core/dates.js';
 import { renderChartCard, CHARTS } from './trend.js';
 import { thresholdsOnly } from '../core/settings.js';
-import { xTicks } from '../core/chart.js';
+import { xTicks, weightReminder } from '../core/chart.js';
 import { SYMPTOM_LABELS } from '../core/model.js';
 
 // 症状统计按此顺序列出（不含 none，none 单独显示）
@@ -173,8 +173,9 @@ export function bindReport({ root, listRecords, loadSettings, now = () => new Da
     const grid = el('div', 'thumb-grid');
     const t = thresholdsOnly(settings);
     const ticks = xTicks({ from: range.from, to: range.to, span: '30d' });
+    const reminder = weightReminder(all, t['wt.gain3d']);
     for (const c of CHARTS) {
-      const card = renderChartCard(c, recs, t, ticks, range.from, range.to, all);
+      const card = renderChartCard(c, recs, t, ticks, range.from, range.to, all, { thumbnail: true, reminder });
       card.dataset.thumb = c.name;
       grid.append(card);
     }

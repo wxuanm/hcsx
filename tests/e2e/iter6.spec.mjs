@@ -205,14 +205,128 @@ test('T-E2E-42 体重：7 天行基准用到时间范围外的 D−7，并与 wt
   await seed(page, [row(-7, 8, { weight: 60.0 }), row(0, 7, { weight: 61.6 })]);
   await page.getByRole('link', { name: '趋势', exact: true }).click();
   const w = page.locator('[data-chart="体重"]');
-  const line7 = w.locator('p', { hasText: '较近 7 天最低值' });
+  const line7 = w.locator('[data-weight-line="7"]');
   await expect(line7).toContainText('+1.6 kg');
   await expect(line7).not.toContainText('⚠');
-  await expect(w.locator('p', { hasText: '较近 3 天最低值' })).toContainText('暂无可比记录');
+  await expect(w.locator('[data-weight-line="3"]')).toContainText('暂无可比记录');
 
   await seed(page, [row(-2, 8, { weight: 60.0 }), row(0, 7, { weight: 61.6 })]);
   await page.getByRole('link', { name: '录入', exact: true }).click();
   await page.getByRole('link', { name: '趋势', exact: true }).click();
-  await expect(w.locator('p', { hasText: '较近 3 天最低值' })).toContainText('+1.6 kg ⚠');
-  await expect(w.locator('p', { hasText: '较近 7 天最低值' })).not.toContainText('⚠');
+  await expect(w.locator('[data-weight-line="3"]')).toContainText('+1.6 kg ⚠');
+  await expect(w.locator('[data-weight-line="7"]')).not.toContainText('⚠');
+});
+
+// ---- 趋势图第二步第一批（FR-TREND-11~13/15、05 §4.5~4.7、§4.11）----
+
+const span = (page, name) => page.getByRole('radiogroup', { name: '时间范围' }).getByRole('radio', { name }).check();
+
+test('T-E2E-43 30 天按日聚合（平均点 + 竖线）；7 天早上实心、晚上空心；时段图例只在 7 天', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [
+    row(-1, 8, { sys: 118, dia: 74 }), row(-1, 14, { sys: 130, dia: 80 }), row(-1, 20, { sys: 136, dia: 82 }),
+  ]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const bp = page.locator('[data-chart="血压"]');
+  await expect(bp.locator('svg')).toHaveAttribute('data-aggregate', 'none');
+  await expect(bp.locator('svg circle[data-shape="circle"]')).toHaveCount(6);
+  await expect(bp.locator('svg circle[data-fill="solid"]')).toHaveCount(2);
+  await expect(bp.locator('svg circle[data-fill="hollow"]')).toHaveCount(4);
+  await expect(bp.locator('.chart-legend')).toContainText('● 早上　○ 中午/晚上');
+
+  await span(page, '30 天');
+  await expect(bp.locator('svg')).toHaveAttribute('data-aggregate', 'day');
+  await expect(bp.locator('svg circle[data-shape="circle"]')).toHaveCount(2);
+  await expect(bp.locator('svg line.range[data-field="sys"]')).toHaveCount(1);
+  await expect(bp.locator('svg line.range[data-field="dia"]')).toHaveCount(1);
+  await expect(bp.locator('svg circle[data-fill="hollow"]')).toHaveCount(0);
+  await expect(bp.locator('.chart-legend')).not.toContainText('早上');
+  await expect(bp.locator('.chart-legend')).toContainText('每日平均');
+
+  await span(page, '7 天');
+  await expect(bp.locator('svg circle[data-shape="circle"]')).toHaveCount(6);
+});
+
+test('T-E2E-44 文字摘要显示在图上方，并作为读屏说明；汇总页缩略图不显示摘要行', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(-2, 8, { sys: 146, dia: 92, hr: 48 }), row(-1, 8, { sys: 118, dia: 70, hr: 80 })]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const bp = page.locator('[data-chart="血压"]');
+  await expect(bp.locator('.chart-summary')).toHaveText('共 2 次 · 收缩压 118–146 · 舒张压 70–92 mmHg · 1 次超出提示范围');
+  const label = await bp.locator('svg').getAttribute('aria-label');
+  expect(label).toBe('血压趋势图：共 2 次 · 收缩压 118–146 · 舒张压 70–92 mmHg · 1 次超出提示范围');
+  await expect(page.locator('[data-chart="心率"] .chart-summary')).toHaveText('共 2 次 · 48–80 次/分 · 1 次超出提示范围');
+
+  await page.getByRole('link', { name: '汇总', exact: true }).click();
+  const thumb = page.locator('[data-thumb="血压"]');
+  await expect(thumb).toBeVisible();
+  await expect(thumb.locator('.chart-summary')).toHaveCount(0);
+  expect(await thumb.locator('svg').getAttribute('aria-label')).toContain('血压趋势图：共 2 次');
+});
+
+test('T-E2E-48 体重图：提醒虚线与图例；3 天增幅 1.6 的点为 ▲', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(-3, 8, { weight: 60.0 }), row(-2, 8, { weight: 61.0 }), row(0, 8, { weight: 61.6 })]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const w = page.locator('[data-chart="体重"]');
+  await expect(w.locator('svg path.step-line')).toHaveCount(1);
+  await expect(w.locator('svg [data-step]')).toHaveCount(2);
+  await expect(w.locator('svg [data-step]').first()).toHaveAttribute('data-step', '61.5');
+  await expect(w.locator('.chart-legend')).toContainText('虚线：较近 3 天最低值 + 1.5 kg');
+  await expect(w.locator('svg [data-shape="triangle"]')).toHaveCount(1);
+  await expect(w.locator('.chart-summary')).toContainText('1 次超出提示范围');
+
+  await span(page, '30 天');
+  await expect(w.locator('svg .step-line')).toHaveCount(0);
+  await expect(w.locator('.chart-legend')).not.toContainText('虚线');
+});
+
+test('T-E2E-49 1 万条虚构记录：切到"全部"后四张图 ≤ 1 秒渲染完成（开发机测量，真机以 UAT 为准）', async ({ page }) => {
+  await page.goto('/tavr/');
+  // 约 9 年、每天 3 条，全部虚构；直接在页面内生成以免传输大数组
+  await page.evaluate(async () => {
+    const open = indexedDB.open('tavr-monitor', 1);
+    await new Promise((res, rej) => { open.onsuccess = res; open.onerror = rej; });
+    const db = open.result;
+    const tx = db.transaction(['records'], 'readwrite');
+    const rs = tx.objectStore('records');
+    rs.clear();
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (d) => {
+      const off = -d.getTimezoneOffset();
+      const s = off >= 0 ? '+' : '-';
+      const a = Math.abs(off);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00:00${s}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+    };
+    const start = new Date();
+    start.setDate(start.getDate() - 3333);
+    let n = 0;
+    for (let i = 0; i < 3334; i += 1) {
+      for (const h of [8, 14, 20]) {
+        const d = new Date(start);
+        d.setDate(d.getDate() + i);
+        d.setHours(h, 0, 0, 0);
+        const at = iso(d);
+        rs.put({
+          id: `p${n++}`, measuredAt: at, period: h < 12 ? 'morning' : h < 18 ? 'noon' : 'evening',
+          sys: 110 + (i % 40), dia: 70 + (i % 25), hr: 60 + (i % 30), weight: h === 8 ? 60 + (i % 20) / 10 : null,
+          temp: h === 14 ? 36.3 + (i % 8) / 10 : null,
+          symptoms: [], strokeOnsetAt: null, valueConfirmed: false, lastRevision: null, symptomOther: '', recorder: 'patient',
+          note: '', alerts: [], thresholdsSnapshot: {}, createdAt: at, updatedAt: at,
+        });
+      }
+    }
+    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+    db.close();
+  });
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  await expect(page.locator('[data-chart="体温"] svg')).toBeVisible();
+  const t0 = Date.now();
+  await span(page, '全部');
+  await expect(page.locator('[data-chart="体温"] svg')).toHaveAttribute('data-aggregate', 'week');
+  const ms = Date.now() - t0;
+  console.log(`PERF trend-all-10k: ${ms} ms`);
+  expect(ms).toBeLessThanOrEqual(1000);
+  const sysPoints = await page.locator('[data-chart="血压"] svg circle[data-shape="circle"]').count();
+  expect(sysPoints).toBeLessThanOrEqual(2 * 530);
 });

@@ -513,6 +513,16 @@ a:focus-visible,
 .chart-card .flag { fill: var(--urgent-bg); stroke: #fff; stroke-width: 1; }
 .chart-card .end-label { font-size: 0.55rem; font-weight: 700; fill: var(--primary); }
 .chart-card .end-dia { fill: #7A5AA6; }
+/* 第二步第一批（05 §4.5~4.7、§4.11）：空心点、聚合竖线、体重提醒线、摘要 */
+.chart-card .dot-hollow { fill: var(--surface); stroke: var(--primary); stroke-width: 1.8; }
+.chart-card .dot-hollow.dot-dia { stroke: #7A5AA6; }
+.chart-card .range { stroke: var(--primary); stroke-width: 1.5; opacity: 0.55; }
+.chart-card .range-dia { stroke: #7A5AA6; }
+.chart-card .step-line { stroke: var(--contact-text); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.chart-summary { font-size: 0.85rem; margin: 0 0 4px; }
+.chart-summary .nowrap { white-space: nowrap; }
+/* 台阶的透明副本：只承载 data-step，不显示 */
+.chart-card .step-hit { stroke: transparent; stroke-width: 0; }
 .weight-flag { color: var(--contact-text); font-weight: 700; }
 
 .thumb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -553,6 +563,9 @@ a:focus-visible,
 .legend-band::before { content: ""; display: inline-block; width: 14px; height: 10px; background: var(--ok); opacity: 0.25; margin-right: 6px; vertical-align: middle; }
 .legend-flag { color: var(--urgent-bg); font-weight: 700; }
 .legend-line::before { content: ""; display: inline-block; width: 16px; border-top: 2px dashed #7A5AA6; margin-right: 6px; vertical-align: middle; }
+.legend-step::before { border-top-color: var(--contact-text); }
+.legend-period, .legend-range { white-space: nowrap; }
+.thumb-grid .legend-period, .thumb-grid .legend-range { white-space: normal; }
 
 /* 首次使用引导卡（05 §9） */
 .onboard { border: 2px solid var(--primary); background: #E8F1FA; }

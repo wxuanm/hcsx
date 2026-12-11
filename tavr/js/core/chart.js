@@ -1,4 +1,4 @@
-// 趋势图几何与体重变化（05 §4、FR-TREND-01~04、FR-TREND-07~10）。纯函数，不产生 HTML 字符串（SEC-05 由 ui 层生成 SVG）。
+// 趋势图几何与体重变化（05 §4、FR-TREND-01~04、FR-TREND-07~13、FR-TREND-15）。纯函数，不产生 HTML 字符串（SEC-05 由 ui 层生成 SVG）。
 import { localDateKey, shiftDateKey, calendarDaysBetween } from './dates.js';
 
 const PAD_RATIO = 0.1;
@@ -9,10 +9,13 @@ export const PLOT = { left: 34, right: 48, top: 10, bottom: 24 };
 const DEFAULT_LABEL_GAP = 14;
 
 /**
- * 计算一张折线图的几何（T-CHART-01~16）。
+ * 计算一张折线图的几何（T-CHART-01~24、T-CHART-30）。
  * @param {object} p
- * @param {{t: number, value: number, measuredAt: string, field?: string, flagAbove?: number, flagBelow?: number}[]} p.points
- *   每个点可带自己的判定线 flagAbove/flagBelow（例如舒张压用舒张压阈值）；缺省时用图级判定线
+ * @param {{t: number, value: number, measuredAt: string, field?: string, flagAbove?: number, flagBelow?: number,
+ *          flag?: boolean, period?: string, step?: number|null}[]} p.points
+ *   每个点可带自己的判定线 flagAbove/flagBelow（例如舒张压用舒张压阈值）；缺省时用图级判定线。
+ *   flag：直接给出是否超出（体重按 AR-WT-01 判定，05 §4.11），优先于判定线。
+ *   period：时段（早晚点形，05 §4.5）。step：体重提醒线在该点的值（05 §4.11）。
  * @param {number} [p.refLow]  参考范围带下沿；与 refHigh 同时给出才画带
  * @param {number} [p.refHigh]
  * @param {number} p.width     整张 SVG 的宽（含边距）
@@ -23,12 +26,16 @@ const DEFAULT_LABEL_GAP = 14;
  * @param {number} [p.minSpan] Y 轴最小跨度（留白前，T-CHART-10）
  * @param {number} [p.minLabelGap] 文字最小纵向间距（刻度避让、线末端名称避让）
  * @param {Record<string, string>} [p.endLabels] 字段 → 线末端名称（固定文字，T-CHART-15）
+ * @param {'none'|'day'|'week'} [p.aggregate] 聚合方式（05 §4.6，由 aggregationFor 决定）
+ * @param {number} [p.decimals] 聚合平均值的小数位（血压、心率 0，体重、体温 1）
+ * @param {boolean} [p.periodShapes] 是否按时段区分实心 / 空心（05 §4.5，仅不聚合时生效）
  * @param {number} [p.flagAbove] 图级判定线
  * @param {number} [p.flagBelow]
  */
 export function chartGeometry({
   points, refLow, refHigh, width, height, tFrom, tTo, thresholds, minSpan = 0,
-  minLabelGap = DEFAULT_LABEL_GAP, endLabels, flagAbove = refHigh, flagBelow = refLow,
+  minLabelGap = DEFAULT_LABEL_GAP, endLabels, aggregate = 'none', decimals = 1, periodShapes = false,
+  flagAbove = refHigh, flagBelow = refLow,
 }) {
   const legend = { reference: '参考范围（当前设置）', flag: '▲ 超出提示范围' };
   const hasBand = Number.isFinite(refLow) && Number.isFinite(refHigh);
@@ -37,12 +44,48 @@ export function chartGeometry({
     return { empty: true, points: [], legend, yMin: refLow, yMax: refHigh };
   }
 
+  // 每次测量是否超出，以及超出方向（05 §4.6：高于上限画在最高端，低于下限画在最低端）
+  const dirOf = (p) => {
+    if (p.flag != null) return p.flag ? 'high' : null;
+    if (p.value > (p.flagAbove ?? flagAbove ?? Infinity)) return 'high';
+    if (p.value < (p.flagBelow ?? flagBelow ?? -Infinity)) return 'low';
+    return null;
+  };
+
+  let tMinData = Infinity;
+  let tMaxData = -Infinity;
+  for (const p of points) {
+    if (p.t < tMinData) tMinData = p.t;
+    if (p.t > tMaxData) tMaxData = p.t;
+  }
+  const x0 = Number.isFinite(tFrom) ? tFrom : tMinData;
+  const x1 = Number.isFinite(tTo) ? tTo : tMaxData;
+  const aggregated = aggregate === 'day' || aggregate === 'week';
+
+  // 先把测量归并为"项"：不聚合时一次测量一项；聚合时一个时间段、一个字段一项（T-CHART-19）
+  const items = aggregated ? bucketItems(points, aggregate, x0, x1, decimals, dirOf) : points.map((p) => {
+    const dir = dirOf(p);
+    return {
+      field: p.field, t: p.t, value: p.value, measuredAt: p.measuredAt, period: p.period, step: p.step,
+      n: 1, min: p.value, max: p.value, high: dir === 'high', low: dir === 'low',
+    };
+  });
+
   const plot = { left: PLOT.left, right: width - PLOT.right, top: PLOT.top, bottom: height - PLOT.bottom };
 
-  // Y 轴：数据与本图所有阈值线的并集；跨度不足时以中点为中心扩展到最小跨度；上下各留 10%（T-CHART-01/10/13）
-  const values = [...points.map((p) => p.value), ...lines.map((l) => l.value)];
-  let lo = Math.min(...values);
-  let hi = Math.max(...values);
+  // Y 轴：数据（聚合时含竖线两端）、阈值线与提醒线的并集；不足最小跨度时以中点扩展；上下各留 10%（T-CHART-01/10/13/30）
+  let lo = Infinity;
+  let hi = -Infinity;
+  const take = (v) => {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  };
+  for (const it of items) {
+    take(it.min);
+    take(it.max);
+    if (!aggregated && Number.isFinite(it.step)) take(it.step);
+  }
+  for (const l of lines) take(l.value);
   if (hi - lo < minSpan) {
     const mid = (lo + hi) / 2;
     lo = mid - minSpan / 2;
@@ -53,23 +96,31 @@ export function chartGeometry({
   const yMax = hi + span * PAD_RATIO;
 
   // X 轴：按时间范围线性映射，点与日期刻度共用同一映射（T-CHART-02/09/16）
-  const times = points.map((p) => p.t);
-  const x0 = Number.isFinite(tFrom) ? tFrom : Math.min(...times);
-  const x1 = Number.isFinite(tTo) ? tTo : Math.max(...times);
   const plotW = plot.right - plot.left;
   const plotH = plot.bottom - plot.top;
   const toX = (t) => (x1 > x0 ? plot.left + ((t - x0) / (x1 - x0)) * plotW : plot.left + plotW / 2);
   const toY = (v) => plot.bottom - ((v - yMin) / (yMax - yMin)) * plotH;
 
-  const outPoints = points.map((p) => {
-    const above = p.flagAbove ?? flagAbove ?? Infinity;
-    const below = p.flagBelow ?? flagBelow ?? -Infinity;
-    const flag = p.value > above || p.value < below;
-    const out = { x: toX(p.t), y: toY(p.value), value: p.value, measuredAt: p.measuredAt };
-    if (p.field) out.field = p.field;
+  const ranges = [];
+  const markers = [];
+  const outPoints = items.map((it) => {
+    const x = toX(it.t);
+    // 只有 1 次测量时，▲ 就画在该点上；多次时画在竖线端点，平均点不画 ▲（05 §4.6）
+    const single = it.n === 1;
+    const flag = it.high || it.low;
+    const out = { x, y: toY(it.value), value: it.value, measuredAt: it.measuredAt };
+    if (it.field) out.field = it.field;
+    if (aggregated) Object.assign(out, { key: it.key, n: it.n, min: it.min, max: it.max });
     out.flag = flag;
     // 形状 + 颜色同时区分（FR-TREND-02、NFR-03）
-    out.shape = flag ? 'triangle' : 'circle';
+    out.shape = single && flag ? 'triangle' : 'circle';
+    // 早晚点形（FR-TREND-11）：仅不聚合且该图区分时段时
+    out.fill = !aggregated && periodShapes && it.period && it.period !== 'morning' ? 'hollow' : 'solid';
+    if (!single) {
+      ranges.push({ field: it.field, x, y1: toY(it.max), y2: toY(it.min) });
+      if (it.high) markers.push({ field: it.field, x, y: toY(it.max), dir: 'high' });
+      if (it.low) markers.push({ field: it.field, x, y: toY(it.min), dir: 'low' });
+    }
     return out;
   });
 
@@ -85,17 +136,29 @@ export function chartGeometry({
     return { ...t, y, hidden: thresholdLabels.some((l) => Math.abs(l.y - y) < minLabelGap) };
   });
 
-  // 按字段分段（T-CHART-14）
+  // 按字段分段（T-CHART-14、T-CHART-21）：不聚合按 36 小时断开；聚合按时间段是否相邻断开
   const byField = new Map();
-  points.forEach((p, i) => {
-    const key = p.field ?? 'value';
+  items.forEach((it, i) => {
+    const key = it.field ?? 'value';
     if (!byField.has(key)) byField.set(key, []);
-    byField.get(key).push({ t: p.t, out: outPoints[i] });
+    byField.get(key).push({ t: it.t, idx: it.idx, it, out: outPoints[i] });
   });
   const segments = [];
+  const stepLines = [];
   for (const [field, list] of byField) {
     list.sort((a, b) => a.t - b.t);
-    for (const seg of splitSegments(list)) segments.push({ field, points: seg.map((s) => s.out) });
+    const segs = aggregated ? splitByIndex(list) : splitSegments(list);
+    for (const seg of segs) {
+      segments.push({ field, points: seg.map((s) => s.out) });
+      // 体重提醒线（05 §4.11）：从该点水平延伸到同段下一点；段末延伸 12，不超出绘图区
+      if (aggregated) continue;
+      seg.forEach((s, j) => {
+        if (!Number.isFinite(s.it.step)) return;
+        const xa = s.out.x;
+        const xb = j + 1 < seg.length ? seg[j + 1].out.x : Math.min(xa + 12, plot.right);
+        stepLines.push({ field, x1: xa, x2: xb, y: toY(s.it.step), value: s.it.step });
+      });
+    }
   }
 
   // 线末端名称（T-CHART-15）：最后一点右侧，纵向避让
@@ -110,6 +173,7 @@ export function chartGeometry({
 
   return {
     empty: false,
+    aggregate: aggregated ? aggregate : 'none',
     yMin,
     yMax,
     plot,
@@ -118,12 +182,162 @@ export function chartGeometry({
     refBand: hasBand ? { y1: toY(refHigh), y2: toY(refLow) } : null,
     legend,
     points: outPoints,
+    ranges,
+    markers,
+    stepLines,
     yTicks,
     thresholdLabels,
     thresholdLines,
     segments,
     endLabels: endOut,
   };
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * 聚合方式（T-CHART-18、05 §4.6）：按时间范围的天数（含首尾）决定。
+ * @param {string} from  日期键
+ * @param {string} to    日期键
+ * @returns {'none'|'day'|'week'}
+ */
+export function aggregationFor(from, to) {
+  const days = calendarDaysBetween(`${from}T12:00:00`, `${to}T12:00:00`) + 1;
+  if (days <= 7) return 'none';
+  if (days <= 90) return 'day';
+  return 'week';
+}
+
+/** 本地日期的"日序号"（自 1970-01-01 起的天数，按本地日历），用于判断时间段是否相邻 */
+function dayIndex(t) {
+  const d = new Date(t);
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
+}
+/** 日序号 → 本地 00:00 的时间戳与日期键 */
+function dayStart(idx) {
+  const u = new Date(idx * DAY_MS);
+  return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()).getTime();
+}
+function dayKey(idx) {
+  return new Date(idx * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * 按日 / 按周聚合（05 §4.6）。返回每个时间段、每个字段一项：平均值、最低、最高、次数、是否有高 / 低超出。
+ * 点的位置：时间段与 [x0, x1] 交集的中点（某日即 12:00）。
+ */
+function bucketItems(points, mode, x0, x1, decimals, dirOf) {
+  const buckets = new Map();
+  for (const p of points) {
+    const di = dayIndex(p.t);
+    // 1970-01-01 为周四；(di + 3) % 7 = 0 对应周一
+    const idx = mode === 'week' ? Math.floor((di + 3) / 7) : di;
+    const field = p.field ?? 'value';
+    const key = `${field}|${idx}`;
+    let b = buckets.get(key);
+    if (!b) {
+      b = { field: p.field, idx, sum: 0, n: 0, min: Infinity, max: -Infinity, high: false, low: false, last: p };
+      buckets.set(key, b);
+    }
+    b.sum += p.value;
+    b.n += 1;
+    if (p.value < b.min) b.min = p.value;
+    if (p.value > b.max) b.max = p.value;
+    if (p.t >= b.last.t) b.last = p;
+    const dir = dirOf(p);
+    if (dir === 'high') b.high = true;
+    if (dir === 'low') b.low = true;
+  }
+  const f = 10 ** decimals;
+  return [...buckets.values()].map((b) => {
+    const firstDay = mode === 'week' ? b.idx * 7 - 3 : b.idx;
+    const lastDay = mode === 'week' ? firstDay + 7 : firstDay + 1;
+    const start = Math.max(dayStart(firstDay), x0);
+    const end = Math.min(dayStart(lastDay), x1);
+    return {
+      field: b.field, idx: b.idx, key: dayKey(firstDay), t: (start + end) / 2,
+      value: Math.round((b.sum / b.n) * f) / f, n: b.n, min: b.min, max: b.max,
+      high: b.high, low: b.low, measuredAt: b.last.measuredAt,
+    };
+  });
+}
+
+/** 聚合后断线（T-CHART-21）：相邻两项的时间段序号不连续即断开 */
+function splitByIndex(list) {
+  const segs = [];
+  for (const s of list) {
+    const cur = segs.at(-1);
+    if (cur && s.idx - cur.at(-1).idx === 1) cur.push(s);
+    else segs.push([s]);
+  }
+  return segs;
+}
+
+/**
+ * 文字摘要（T-CHART-24、05 §4.7）。次数按记录（rid）计算；"超出"按点上的判定线或 flag。
+ * @param {object} p
+ * @param {object[]} p.points   与 chartGeometry 相同的点，另带 rid（记录 id）
+ * @param {Record<string, string>} [p.labels]  多字段时每个字段的名称（血压：收缩压、舒张压）
+ * @param {string} p.unit
+ * @param {number} p.decimals
+ * @returns {string}  无数据时为空字符串
+ */
+export function trendSummary({ points, labels, unit, decimals }) {
+  if (!points || points.length === 0) return '';
+  const records = new Set();
+  const over = new Set();
+  const byField = new Map();
+  for (const p of points) {
+    records.add(p.rid);
+    const isOver = p.flag != null
+      ? p.flag
+      : p.value > (p.flagAbove ?? Infinity) || p.value < (p.flagBelow ?? -Infinity);
+    if (isOver) over.add(p.rid);
+    const r = byField.get(p.field) ?? { min: Infinity, max: -Infinity };
+    r.min = Math.min(r.min, p.value);
+    r.max = Math.max(r.max, p.value);
+    byField.set(p.field, r);
+  }
+  const fmt = (v) => v.toFixed(decimals);
+  const rangeText = (r) => (r.min === r.max ? fmt(r.min) : `${fmt(r.min)}–${fmt(r.max)}`);
+  const fields = labels ? Object.keys(labels).filter((f) => byField.has(f)) : [...byField.keys()];
+  const parts = fields.map((f) => (labels ? `${labels[f]} ${rangeText(byField.get(f))}` : rangeText(byField.get(f))));
+  parts[parts.length - 1] += ` ${unit}`;
+  const overText = over.size > 0 ? `${over.size} 次超出提示范围` : '均未超出提示范围';
+  return [`共 ${records.size} 次`, ...parts, overText].join(' · ');
+}
+
+/**
+ * 体重提醒线与 ▲（T-CHART-30、05 §4.11、AR-WT-01）：每条有体重的记录的 3 天基准、增幅与提醒线值。
+ * 按时间排序后向前扫描窗口 [D−3, D]，结果与 weightChange(records, 3, …) 相同，但不是平方级耗时（NFR-04）。
+ * @param {object[]} records  全部记录
+ * @param {number} gain3d     当前设置的 wt.gain3d
+ * @returns {Map<string, {line: number|null, delta: number|null, flag: boolean}>}  按记录 id
+ */
+export function weightReminder(records, gain3d) {
+  const list = records
+    .filter((r) => r.weight != null)
+    .map((r) => {
+      const t = Date.parse(r.measuredAt);
+      return { r, t, day: dayIndex(t) };
+    })
+    .sort((a, b) => a.t - b.t);
+  const out = new Map();
+  for (let i = 0; i < list.length; i += 1) {
+    const cur = list[i];
+    let min = Infinity;
+    // 向前扫描：早于本次（t 严格更小）、本地日期 ≥ D−3
+    for (let j = i - 1; j >= 0 && list[j].day >= cur.day - 3; j -= 1) {
+      if (list[j].t < cur.t && list[j].r.weight < min) min = list[j].r.weight;
+    }
+    if (min === Infinity) {
+      out.set(cur.r.id, { line: null, delta: null, flag: false });
+      continue;
+    }
+    const delta = Math.round((cur.r.weight - min) * 10) / 10;
+    out.set(cur.r.id, { line: Math.round((min + gain3d) * 10) / 10, delta, flag: delta >= gain3d });
+  }
+  return out;
 }
 
 /**
@@ -272,7 +486,7 @@ export function weightChange(records, days, nowIso, currentWeight) {
  * @param {object[]} records  全部记录（基准不受所选时间范围限制）
  * @param {{measuredAt: string, weight: number}} latest  最新一条有体重的记录
  * @param {object} t  当前阈值
- * @returns {{label: string, delta: number|null, over: boolean}[]}
+ * @returns {{label: string, days: number, delta: number|null, over: boolean}[]}
  */
 export function weightChangeLines(records, latest, t) {
   return [
@@ -280,6 +494,6 @@ export function weightChangeLines(records, latest, t) {
     { label: '较近 7 天最低值', days: 7, key: 'wt.gain7d' },
   ].map(({ label, days, key }) => {
     const { delta } = weightChange(records, days, latest.measuredAt, latest.weight);
-    return { label, delta, over: delta != null && delta >= t[key] };
+    return { label, days, delta, over: delta != null && delta >= t[key] };
   });
 }

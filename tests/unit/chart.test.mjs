@@ -52,7 +52,7 @@ test('T-CHART-05 几何输出仅含数字与固定标签，不含用户文本', 
   const g = chartGeometry({ points: [pt(1, 36.0)], refLow: 35.5, refHigh: 37.3, width: 300, height: 180 });
   for (const p of g.points) {
     // shape 是 ▲/● 标记（NFR-03），属于固定字段，不是用户文本
-    assert.deepEqual(Object.keys(p).sort(), ['flag', 'measuredAt', 'shape', 'value', 'x', 'y'].sort());
+    assert.deepEqual(Object.keys(p).sort(), ['fill', 'flag', 'measuredAt', 'shape', 'value', 'x', 'y'].sort());
   }
 });
 

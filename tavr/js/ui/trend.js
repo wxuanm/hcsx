@@ -1,5 +1,5 @@
-// 趋势页（05 §4、FR-TREND-01~04、FR-TREND-07~10）。数值全部由 core/chart.js 计算；SVG 仅用 createElementNS 与 textContent 生成（SEC-05、T-UI-XSS-01）。
-import { chartGeometry, xTicks, weightChangeLines } from '../core/chart.js';
+// 趋势页（05 §4、FR-TREND-01~04、FR-TREND-07~13、FR-TREND-15）。数值全部由 core/chart.js 计算；SVG 仅用 createElementNS 与 textContent 生成（SEC-05、T-UI-XSS-01）。
+import { chartGeometry, xTicks, weightChangeLines, aggregationFor, trendSummary, weightReminder } from '../core/chart.js';
 import { localDateKey, shiftDateKey } from '../core/dates.js';
 
 // SVG 命名空间标识（不是网络地址，浏览器不发起请求）。T-PRIV-01 的白名单为空，故拼接书写。
@@ -14,10 +14,10 @@ const SPAN_DAYS = { '7d': 7, '30d': 30, all: null };
  * 每张图的字段、单位与 Y 轴最小跨度（02 §5、05 §4.1）。趋势页与汇总页缩略图共用。
  */
 export const CHARTS = [
-  { name: '血压', fields: ['sys', 'dia'], unit: 'mmHg', minSpan: 40, endLabels: { sys: '收缩压', dia: '舒张压' } },
-  { name: '心率', fields: ['hr'], unit: '次/分', minSpan: 20 },
-  { name: '体重', fields: ['weight'], unit: 'kg', minSpan: 2.0 },
-  { name: '体温', fields: ['temp'], unit: '℃', minSpan: 1.0 },
+  { name: '血压', fields: ['sys', 'dia'], unit: 'mmHg', minSpan: 40, decimals: 0, periodShapes: true, endLabels: { sys: '收缩压', dia: '舒张压' } },
+  { name: '心率', fields: ['hr'], unit: '次/分', minSpan: 20, decimals: 0, periodShapes: true },
+  { name: '体重', fields: ['weight'], unit: 'kg', minSpan: 2.0, decimals: 1 },
+  { name: '体温', fields: ['temp'], unit: '℃', minSpan: 1.0, decimals: 1 },
 ];
 
 const el = (tag, cls, text) => {
@@ -36,7 +36,7 @@ const fmt = (n) => (Number.isFinite(n) ? Number(n.toFixed(1)) : n);
 /**
  * 每个字段的超出判定线、参考范围带与本图画出的阈值线（02 §5、05 §4.2）。
  * 血压：sys → bp.sysLow / bp.sysHigh；dia → bp.diaHigh（舒张压无下限判定，与 AR-BP 规则一致），另画舒张压提示线。
- * 体重：没有单一参考范围，不画带与线，超出情况在图下方文字中给出。
+ * 体重：没有单一参考范围，不画带；▲ 与提醒线按 AR-WT-01（05 §4.11），由调用方逐点给出 flag 与 step。
  */
 function limitsFor(c, t) {
   if (c.name === '血压') {
@@ -65,7 +65,7 @@ function limitsFor(c, t) {
       legend: `${t[lowKey]}–${t[highKey]} ${c.unit}`,
     };
   }
-  return { fields: { weight: { flagAbove: Infinity, flagBelow: -Infinity } }, band: null, thresholds: [] };
+  return { fields: { weight: {} }, band: null, thresholds: [] };
 }
 
 /**
@@ -76,8 +76,11 @@ function limitsFor(c, t) {
  * @param {string} from    时间范围起始日期键
  * @param {string} to      时间范围结束日期键
  * @param {object[]} [allRecs]  全部记录，用作体重变化的基准（FR-TREND-04：不受时间范围限制）；缺省时用 recs
+ * @param {object} [opts]
+ * @param {boolean} [opts.thumbnail]  汇总页缩略图：不显示摘要行（05 §4.7）
+ * @param {Map} [opts.reminder]  weightReminder(allRecs, wt.gain3d) 的结果；缺省时在此计算
  */
-export function renderChartCard(c, recs, t, ticks, from, to, allRecs = recs) {
+export function renderChartCard(c, recs, t, ticks, from, to, allRecs = recs, opts = {}) {
   const card = el('section', 'card chart-card');
   card.dataset.chart = c.name;
   card.append(el('h2', null, c.name));
@@ -93,12 +96,32 @@ export function renderChartCard(c, recs, t, ticks, from, to, allRecs = recs) {
 
   // 每个点按自己字段的阈值判定超出（血压：收缩压用 sys 阈值，舒张压用 dia 阈值）
   const limits = limitsFor(c, t);
+  const isWeight = c.name === '体重';
+  const reminder = isWeight ? opts.reminder ?? weightReminder(allRecs, t['wt.gain3d']) : null;
   const points = [];
   for (const r of withValue) {
+    const t0 = Date.parse(r.measuredAt);
     for (const f of c.fields) {
       if (r[f] == null) continue;
-      points.push({ t: Date.parse(r.measuredAt), value: r[f], measuredAt: r.measuredAt, field: f, ...limits.fields[f] });
+      const p = { t: t0, value: r[f], measuredAt: r.measuredAt, field: f, period: r.period, rid: r.id, ...limits.fields[f] };
+      if (isWeight) {
+        const w = reminder.get(r.id);
+        p.flag = w?.flag ?? false;
+        p.step = w?.line ?? null;
+      }
+      points.push(p);
     }
+  }
+  const aggregate = aggregationFor(from, to);
+  const summary = trendSummary({ points, labels: c.endLabels, unit: c.unit, decimals: c.decimals });
+  if (!opts.thumbnail) {
+    // 摘要各部分不在中间折行（数值范围不拆到两行）
+    const p = el('p', 'chart-summary');
+    summary.split(' · ').forEach((part, i) => {
+      if (i > 0) p.append(document.createTextNode(' · '));
+      p.append(el('span', 'nowrap', part));
+    });
+    card.append(p);
   }
   const geo = chartGeometry({
     points,
@@ -112,21 +135,26 @@ export function renderChartCard(c, recs, t, ticks, from, to, allRecs = recs) {
     minSpan: c.minSpan,
     minLabelGap: LABEL_GAP,
     endLabels: c.endLabels,
+    aggregate,
+    decimals: c.decimals,
+    periodShapes: c.periodShapes,
   });
-  card.append(svgFor(c, geo, ticks));
+  card.append(svgFor(c, geo, ticks, summary));
 
-  // 图例（FR-TREND-02/08、NFR-03：形状 + 文字，不只靠颜色）。阈值为数字，其余为固定字符串，用 textContent 输出。
-  // 体重图没有参考范围，也不会出现 ▲，不显示图例
+  // 图例（FR-TREND-02/08/11/15、NFR-03：形状 + 文字，不只靠颜色）。阈值为数字，其余为固定字符串，用 textContent 输出。
+  const legend = el('p', 'chart-legend muted');
   if (limits.band) {
-    const legend = el('p', 'chart-legend muted');
     // 折行只发生在"参考范围（当前设置）："与数值之间（<wbr> 提供折行点）
     const band = el('span');
     band.append(el('span', 'legend-band nowrap', `${geo.legend.reference}：`), document.createElement('wbr'), el('span', 'nowrap', limits.legend));
     legend.append(band);
-    if (limits.lineLegend) legend.append(el('span', 'legend-line', limits.lineLegend));
-    legend.append(el('span', 'legend-flag', geo.legend.flag));
-    card.append(legend);
   }
+  if (limits.lineLegend) legend.append(el('span', 'legend-line', limits.lineLegend));
+  if (isWeight && geo.stepLines.length > 0) legend.append(el('span', 'legend-line legend-step', `虚线：较近 3 天最低值 + ${t['wt.gain3d']} kg`));
+  if (c.periodShapes && geo.aggregate === 'none') legend.append(el('span', 'legend-period', '● 早上　○ 中午/晚上'));
+  if (geo.aggregate !== 'none') legend.append(el('span', 'legend-range', geo.aggregate === 'week' ? '● 每周平均　| 最低–最高' : '● 每日平均　| 最低–最高'));
+  legend.append(el('span', 'legend-flag', geo.legend.flag));
+  card.append(legend);
 
   if (c.name === '体重') {
     for (const line of weightChangeLines(allRecs, latest, t)) card.append(weightLine(line));
@@ -139,15 +167,20 @@ function latestValueText(c, r) {
   return `${r[c.fields[0]]} ${c.unit}`;
 }
 
-function weightLine({ label, delta, over }) {
-  if (delta == null) return el('p', 'muted', `${label}：暂无可比记录`);
+function weightLine({ label, days, delta, over }) {
   const sign = delta >= 0 ? '+' : '';
-  return el('p', over ? 'weight-flag' : 'muted', `${label} ${sign}${delta.toFixed(1)} kg${over ? ' ⚠' : ''}`);
+  const p = delta == null
+    ? el('p', 'muted', `${label}：暂无可比记录`)
+    : el('p', over ? 'weight-flag' : 'muted', `${label} ${sign}${delta.toFixed(1)} kg${over ? ' ⚠' : ''}`);
+  p.dataset.weightLine = String(days);
+  return p;
 }
 
-function svgFor(c, geo, ticks) {
+function svgFor(c, geo, ticks, summary) {
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', width: '100%' });
-  svg.setAttribute('aria-label', `${c.name}趋势图`);
+  // 读屏说明（FR-TREND-13）：图名 + 摘要
+  svg.setAttribute('aria-label', summary ? `${c.name}趋势图：${summary}` : `${c.name}趋势图`);
+  svg.dataset.aggregate = geo.aggregate ?? 'none';
   if (geo.empty) return svg;
   const { plot } = geo;
   const textAt = (x, y, text, attrs) => {
@@ -185,22 +218,48 @@ function svgFor(c, geo, ticks) {
     svg.append(textAt(x, plot.bottom + 16, tick.label, { 'text-anchor': 'middle', class: 'tick tick-x' }));
   }
 
-  // 折线：按字段分段，缺测超过 36 小时断开（FR-TREND-10）；孤立点不画线
+  // 体重提醒线（FR-TREND-15）：阶梯虚线
+  // 相邻台阶首尾相接时画竖向连接，连成一条阶梯线；每个台阶另带 data-step 供测试与读值
+  let d = '';
+  let prev = null;
+  for (const s of geo.stepLines) {
+    d += prev && Math.abs(prev.x2 - s.x1) < 0.01 ? ` L${fmt(s.x1)} ${fmt(s.y)}` : ` M${fmt(s.x1)} ${fmt(s.y)}`;
+    d += ` L${fmt(s.x2)} ${fmt(s.y)}`;
+    prev = s;
+  }
+  if (d) svg.append(svgEl('path', { d: d.trim(), class: 'step-line', fill: 'none' }));
+  for (const s of geo.stepLines) svg.append(svgEl('line', { x1: fmt(s.x1), x2: fmt(s.x2), y1: fmt(s.y), y2: fmt(s.y), class: 'step-hit', 'data-step': s.value }));
+
+  // 聚合时的最低–最高竖线（FR-TREND-12）
+  for (const r of geo.ranges) {
+    svg.append(svgEl('line', { x1: fmt(r.x), x2: fmt(r.x), y1: fmt(r.y1), y2: fmt(r.y2), class: `range range-${r.field}`, 'data-field': r.field }));
+  }
+
+  // 折线：按字段分段，缺测超过 36 小时（聚合时缺一个时间段）断开（FR-TREND-10）；孤立点不画线
   for (const seg of geo.segments) {
     if (seg.points.length < 2) continue;
     const d = seg.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${fmt(p.x)} ${fmt(p.y)}`).join(' ');
     svg.append(svgEl('path', { d, class: `series series-${seg.field}`, fill: 'none', 'data-field': seg.field }));
   }
 
+  const triangle = (x, y, attrs = {}) => {
+    const s = 7;
+    const pts = `${fmt(x)},${fmt(y - s)} ${fmt(x - s)},${fmt(y + s * 0.8)} ${fmt(x + s)},${fmt(y + s * 0.8)}`;
+    return svgEl('polygon', { points: pts, 'data-shape': 'triangle', class: 'flag', ...attrs });
+  };
   for (const p of geo.points) {
     if (p.shape === 'triangle') {
-      const s = 7;
-      const pts = `${fmt(p.x)},${fmt(p.y - s)} ${fmt(p.x - s)},${fmt(p.y + s * 0.8)} ${fmt(p.x + s)},${fmt(p.y + s * 0.8)}`;
-      svg.append(svgEl('polygon', { points: pts, 'data-shape': 'triangle', class: 'flag' }));
+      svg.append(triangle(p.x, p.y));
     } else {
-      svg.append(svgEl('circle', { cx: fmt(p.x), cy: fmt(p.y), r: 3.5, 'data-shape': 'circle', class: `dot dot-${p.field}` }));
+      const hollow = p.fill === 'hollow';
+      svg.append(svgEl('circle', {
+        cx: fmt(p.x), cy: fmt(p.y), r: hollow ? 3.2 : 3.5, 'data-shape': 'circle', 'data-fill': p.fill,
+        class: `dot dot-${p.field}${hollow ? ' dot-hollow' : ''}`,
+      }));
     }
   }
+  // 聚合时 ▲ 画在竖线端点（05 §4.6）
+  for (const m of geo.markers) svg.append(triangle(m.x, m.y, { 'data-marker': m.dir }));
 
   // 线末端名称（FR-TREND-09）
   for (const l of geo.endLabels) {
@@ -228,18 +287,27 @@ export function bindTrend({ root, listRecords, thresholds, now = () => new Date(
   const chartsEl = root.querySelector('#trend-charts');
   const emptyEl = root.querySelector('#trend-empty');
   let span = '7d';
+  // 本页内切换时间范围只改变显示方式，沿用进入页面时读取的记录（NFR-04：1 万条时读取 IndexedDB 是主要耗时）。
+  // 记录只在其他页面被修改；每次进入趋势页 app.js 都调用 render() 重新读取。
+  let cached = null;
 
   root.querySelectorAll('input[name="span"]').forEach((r) => {
     r.addEventListener('change', () => {
       if (r.checked) {
         span = r.value;
-        render();
+        draw();
       }
     });
   });
 
   async function render() {
-    const all = await listRecords();
+    cached = { all: await listRecords(), reminder: null, gain3d: null };
+    draw();
+  }
+
+  function draw() {
+    if (!cached) return;
+    const { all } = cached;
     const recs = inSpan(all, span, now());
     const t = thresholds();
     chartsEl.replaceChildren();
@@ -249,8 +317,14 @@ export function bindTrend({ root, listRecords, thresholds, now = () => new Date(
     const to = localDateKey(now());
     const from = span === 'all' ? localDateKey(all[0].measuredAt) : shiftDateKey(to, -(SPAN_DAYS[span] - 1));
     const ticks = xTicks({ from, to, span });
+    // 体重提醒线按全部记录计算一次（05 §4.11 性能说明）；阈值未变时沿用
+    if (cached.gain3d !== t['wt.gain3d']) {
+      cached.reminder = weightReminder(all, t['wt.gain3d']);
+      cached.gain3d = t['wt.gain3d'];
+    }
+    const { reminder } = cached;
 
-    for (const c of CHARTS) chartsEl.append(renderChartCard(c, recs, t, ticks, from, to, all));
+    for (const c of CHARTS) chartsEl.append(renderChartCard(c, recs, t, ticks, from, to, all, { reminder }));
   }
 
   return { render };
