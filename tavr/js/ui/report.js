@@ -14,19 +14,10 @@ import { localDateKey, shiftDateKey } from '../core/dates.js';
 import { renderChartCard } from './trend.js';
 import { thresholdsOnly } from '../core/settings.js';
 import { xTicks } from '../core/chart.js';
+import { SYMPTOM_LABELS } from '../core/model.js';
 
-const SYMPTOM_LABEL = {
-  dyspnea: '气短/憋气',
-  edema: '下肢水肿',
-  dizziness: '头晕/眼前发黑',
-  syncope: '晕倒',
-  chest_pain: '胸痛/胸闷',
-  palpitation: '心慌/心跳不齐',
-  puncture_site: '穿刺口异常',
-  bleeding: '出血',
-  stroke_signs: '肢体无力/口歪/说话不清',
-  other: '其他',
-};
+// 症状统计按此顺序列出（不含 none，none 单独显示）
+const SYMPTOM_LABEL = Object.fromEntries(Object.entries(SYMPTOM_LABELS).filter(([c]) => c !== 'none'));
 const PERIOD_LABEL = { morning: '早', noon: '午', evening: '晚' };
 const METRICS = [
   { name: '收缩压', field: 'sys', unit: 'mmHg' },

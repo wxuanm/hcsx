@@ -159,3 +159,20 @@ test('T-STATS-07 1 万条记录统计耗时 < 200ms', () => {
   const ms = performance.now() - t0;
   assert.ok(ms < 200, `耗时 ${ms.toFixed(1)}ms`);
 });
+
+test('T-STATS-14 需关注事件中的症状显示中文名称，不输出症状代码', () => {
+  const rs = [
+    rec(1, { symptoms: ['stroke_signs'] }),
+    rec(2, { symptoms: ['chest_pain', 'dizziness'] }),
+    rec(3, { symptoms: ['other'], symptomOther: '腿抽筋' }),
+    rec(4, { symptoms: ['other'] }),
+  ];
+  const texts = attentionEvents(rs).map((e) => e.text);
+  assert.deepEqual(texts, [
+    '症状：其他',
+    '症状：其他（腿抽筋）',
+    '症状：胸痛/胸闷、头晕/眼前发黑',
+    '症状：肢体无力/口歪/说话不清',
+  ]);
+  for (const t of texts) assert.doesNotMatch(t, /[a-z_]{3,}/, `不应含症状代码：${t}`);
+});

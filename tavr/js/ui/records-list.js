@@ -1,21 +1,10 @@
 // 记录列表（FR-RECORD-01/02/03/04；05 §5）。用户文本一律 textContent（SEC-05）。
 // 展开后显示全部字段、症状、预警，以及 [编辑] [删除]；删除为页面内二次确认（FR-RECORD-04）。
 import { formatLocalDateTime, localDateKey } from '../core/dates.js';
+import { SYMPTOM_LABELS, symptomText } from '../core/model.js';
 
 const PERIOD_LABEL = { morning: '早', noon: '午', evening: '晚' };
-const SYMPTOM_LABEL = {
-  none: '今日无以上不适',
-  dyspnea: '气短/憋气',
-  edema: '下肢水肿',
-  dizziness: '头晕/眼前发黑',
-  syncope: '晕倒',
-  chest_pain: '胸痛/胸闷',
-  palpitation: '心慌/心跳不齐',
-  puncture_site: '穿刺口异常',
-  bleeding: '出血',
-  stroke_signs: '肢体无力/口歪/说话不清',
-  other: '其他',
-};
+const SYMPTOM_LABEL = SYMPTOM_LABELS;
 const LEVEL_TEXT = { urgent: '紧急', contact: '建议联系医生', notice: '留意' };
 const NAMES = { sys: '收缩压', dia: '舒张压', hr: '心率', weight: '体重', temp: '体温' };
 const UNITS = { sys: 'mmHg', dia: 'mmHg', hr: '次/分', weight: 'kg', temp: '℃' };
@@ -68,7 +57,7 @@ function detailPanel(r, handlers) {
     : syms.length === 0
       ? '未询问'
       : syms
-          .map((c) => (c === 'other' && r.symptomOther ? `其他（${r.symptomOther}）` : SYMPTOM_LABEL[c]))
+          .map((c) => symptomText(c, r))
           .join('、');
   box.append(el('p', 'detail-line', `症状：${symText}`));
   if (r.strokeOnsetAt) {

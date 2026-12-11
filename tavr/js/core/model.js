@@ -34,6 +34,27 @@ export const SYMPTOM_CODES = Object.freeze([
   'other',
 ]);
 
+/** 症状中文名称（02 §4、§6；与录入页 chip 文字一致）。界面与汇总只显示名称，不显示代码。 */
+export const SYMPTOM_LABELS = Object.freeze({
+  none: '今日无以上不适',
+  dyspnea: '气短/憋气',
+  edema: '下肢水肿',
+  dizziness: '头晕/眼前发黑',
+  syncope: '晕倒',
+  chest_pain: '胸痛/胸闷',
+  palpitation: '心慌/心跳不齐',
+  puncture_site: '穿刺口异常',
+  bleeding: '出血',
+  stroke_signs: '肢体无力/口歪/说话不清',
+  other: '其他',
+});
+
+/** 单个症状的显示文字：`other` 有描述时显示"其他（描述）"；未知代码原样返回 */
+export function symptomText(code, rec = {}) {
+  if (code === 'other' && rec.symptomOther) return `其他（${rec.symptomOther}）`;
+  return SYMPTOM_LABELS[code] ?? code;
+}
+
 export const NOTE_MAX = 500;
 export const SYMPTOM_OTHER_MAX = 100;
 const CLOCK_SKEW_MS = 5 * 60_000;

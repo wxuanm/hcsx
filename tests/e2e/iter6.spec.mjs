@@ -119,6 +119,17 @@ test('T-E2E-22b 汇总页：需关注事件不含"今日无以上不适"与"未�
   await expect(page.locator('#attention-list li')).toHaveCount(0);
 });
 
+test('T-E2E-39 汇总页需关注事件：症状显示中文名称，不出现症状代码', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(-1, 8, { symptoms: ['stroke_signs'] }), row(-2, 19, { symptoms: ['chest_pain'] })]);
+  await page.getByRole('link', { name: '汇总', exact: true }).click();
+  const list = page.locator('#attention-list');
+  await expect(list).toContainText('症状：肢体无力/口歪/说话不清');
+  await expect(list).toContainText('症状：胸痛/胸闷');
+  await expect(list).not.toContainText('stroke_signs');
+  await expect(list).not.toContainText('chest_pain');
+});
+
 test('T-E2E-23 汇总页"想问医生的问题"卡片为块级盒子，边框完整包住文本框（无残留碎片边框）', async ({ page }) => {
   await page.goto('/tavr/');
   await seed(page, []);

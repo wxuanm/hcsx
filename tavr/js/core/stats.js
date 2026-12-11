@@ -1,5 +1,6 @@
 // 统计与报告派生数据（03 §7、02、FR-REPORT-01~11）。纯函数；时间与范围由参数注入。
 import { localDateKey, calendarDaysBetween, shiftDateKey, periodOf } from './dates.js';
+import { symptomText } from './model.js';
 
 const round1 = (n) => Math.round(Number((n * 10).toFixed(6))) / 10;
 
@@ -101,8 +102,8 @@ export function symptomCounts(records) {
   return out;
 }
 
-/** 需关注事件（T-STATS-06、T-STATS-11）：预警与症状，时间倒序；不含 none 与未询问 */
-export function attentionEvents(records, symptomLabel = (c, r) => (c === 'other' && r.symptomOther ? `其他（${r.symptomOther}）` : c)) {
+/** 需关注事件（T-STATS-06、T-STATS-11、T-STATS-14）：预警与症状（中文名称），时间倒序；不含 none 与未询问 */
+export function attentionEvents(records, symptomLabel = symptomText) {
   const events = [];
   for (const r of records) {
     const date = localDateKey(r.measuredAt);
