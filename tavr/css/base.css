@@ -499,13 +499,20 @@ a:focus-visible,
 /* ---- 迭代 6：趋势图（05 §4）、汇总页（05 §6）、打印（05 §6、FR-REPORT-07）---- */
 .chart-card h2 { margin-bottom: 4px; }
 .chart-card svg { display: block; width: 100%; height: auto; margin: 8px 0; overflow: visible; }
-.chart-card .tick { font-size: 0.6rem; fill: var(--text-2); }
+/* SVG 内文字以 viewBox 单位计（320 宽），随卡片宽度等比缩放（05 §4.1） */
+.chart-card .tick { font-size: 0.55rem; fill: var(--text-2); }
+.chart-card .tick-threshold { fill: var(--text); font-weight: 700; }
+.chart-card .grid { stroke: #ECEBE7; stroke-width: 1; }
+.chart-card .axis { stroke: #B5B4AE; stroke-width: 1; }
 .chart-card .ref-band { fill: var(--ok); opacity: 0.12; }
-.chart-card .series { stroke: var(--primary); stroke-width: 2; }
+.chart-card .threshold-line { stroke: #7A5AA6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart-card .series { stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; }
 .chart-card .series-dia { stroke: #7A5AA6; }
-.chart-card .series-temp, .chart-card .series-hr, .chart-card .series-weight { stroke: var(--primary); }
 .chart-card .dot { fill: var(--primary); }
+.chart-card .dot-dia { fill: #7A5AA6; }
 .chart-card .flag { fill: var(--urgent-bg); stroke: #fff; stroke-width: 1; }
+.chart-card .end-label { font-size: 0.55rem; font-weight: 700; fill: var(--primary); }
+.chart-card .end-dia { fill: #7A5AA6; }
 .weight-flag { color: var(--contact-text); font-weight: 700; }
 
 .thumb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -538,9 +545,14 @@ a:focus-visible,
   .print-only { display: block; white-space: pre-wrap; margin-top: 8px; }
   #questions { display: none; }
 }
-.chart-legend { font-size: 0.8rem; margin: 0 0 4px; }
+.chart-legend { font-size: 0.8rem; margin: 0 0 4px; display: flex; flex-wrap: wrap; column-gap: 12px; }
+/* 数值不被拆开到两行 */
+.chart-legend .nowrap, .legend-line, .legend-flag { white-space: nowrap; }
+/* 汇总页缩略图只有半宽，放不下整段，允许自由折行 */
+.thumb-grid .chart-legend .nowrap, .thumb-grid .legend-line, .thumb-grid .legend-flag { white-space: normal; }
 .legend-band::before { content: ""; display: inline-block; width: 14px; height: 10px; background: var(--ok); opacity: 0.25; margin-right: 6px; vertical-align: middle; }
 .legend-flag { color: var(--urgent-bg); font-weight: 700; }
+.legend-line::before { content: ""; display: inline-block; width: 16px; border-top: 2px dashed #7A5AA6; margin-right: 6px; vertical-align: middle; }
 
 /* 首次使用引导卡（05 §9） */
 .onboard { border: 2px solid var(--primary); background: #E8F1FA; }

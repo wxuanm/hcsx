@@ -11,7 +11,7 @@ import {
   thresholdLines,
 } from '../core/stats.js';
 import { localDateKey, shiftDateKey } from '../core/dates.js';
-import { renderChartCard } from './trend.js';
+import { renderChartCard, CHARTS } from './trend.js';
 import { thresholdsOnly } from '../core/settings.js';
 import { xTicks } from '../core/chart.js';
 import { SYMPTOM_LABELS } from '../core/model.js';
@@ -173,14 +173,8 @@ export function bindReport({ root, listRecords, loadSettings, now = () => new Da
     const grid = el('div', 'thumb-grid');
     const t = thresholdsOnly(settings);
     const ticks = xTicks({ from: range.from, to: range.to, span: '30d' });
-    const cards = [
-      { name: '血压', fields: ['sys', 'dia'], refLowKey: 'bp.sysLow', refHighKey: 'bp.sysHigh' },
-      { name: '心率', fields: ['hr'], refLowKey: 'hr.low', refHighKey: 'hr.high' },
-      { name: '体重', fields: ['weight'], refLowKey: null, refHighKey: null },
-      { name: '体温', fields: ['temp'], refLowKey: 'temp.low', refHighKey: 'temp.notice' },
-    ];
-    for (const c of cards) {
-      const card = renderChartCard(c, recs, t, ticks, range.from, range.to, { thumbnail: true });
+    for (const c of CHARTS) {
+      const card = renderChartCard(c, recs, t, ticks, range.from, range.to);
       card.dataset.thumb = c.name;
       grid.append(card);
     }

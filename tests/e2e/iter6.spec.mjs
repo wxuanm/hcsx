@@ -1,6 +1,7 @@
 // 迭代 6 端到端（07 §2.11）：趋势页（切换、参考范围、▲ 标记、体重变化）、汇总页（统计表、覆盖、阈值、症状、需关注、打印）。
 // 测试数据全部虚构。数据通过 IndexedDB 直接写入，避免受 10 分钟重复提示影响。
 import { test, expect } from '@playwright/test';
+import { openCard } from './_settings.mjs';
 
 const seed = (page, rows) =>
   page.evaluate(async (rows) => {
@@ -144,4 +145,57 @@ test('T-E2E-23 汇总页"想问医生的问题"卡片为块级盒子，边框完
   expect(r.display).toBe('block');
   expect(r.rects).toBe(1);
   expect(r.contains).toBe(true);
+});
+
+// ---- 趋势图第一步（FR-TREND-07~10、05 §4.1~4.4）----
+
+test('T-E2E-40 血压图：Y 刻度、"收缩压""舒张压"、舒张压提示线；图例阈值随设置更新', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(-1, 8, { sys: 128, dia: 80 }), row(0, 8, { sys: 132, dia: 78 })]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const bp = page.locator('[data-chart="血压"]');
+  await expect(bp.locator('svg .tick-y').first()).toBeVisible();
+  await expect(bp.locator('svg [data-end-label="sys"]')).toHaveText('收缩压');
+  await expect(bp.locator('svg [data-end-label="dia"]')).toHaveText('舒张压');
+  await expect(bp.locator('svg .threshold-line[data-threshold="90"]')).toHaveCount(1);
+  await expect(bp.locator('.chart-legend')).toContainText('收缩压 90–140');
+  await expect(bp.locator('.chart-legend')).toContainText('虚线：舒张压 90');
+
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'thresholds');
+  await page.locator('#threshold-form input[name="bp.sysHigh"]').fill('135');
+  await page.locator('#threshold-form').getByRole('button', { name: '保存阈值' }).click();
+  await expect(page.locator('#threshold-status')).not.toContainText('未保存');
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  await expect(page.locator('[data-chart="血压"] .chart-legend')).toContainText('收缩压 90–135');
+});
+
+test('T-E2E-41 缺测超过 36 小时折线断开；360px 宽、特大字号下刻度与线末名称不被裁切', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/tavr/');
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'font');
+  await page.getByRole('radio', { name: '特大', exact: true }).check();
+  await expect(page.locator('html')).toHaveAttribute('data-font', 'xlarge');
+  await seed(page, [
+    row(-3, 8, { sys: 128, dia: 80 }), row(-3, 20, { sys: 124, dia: 76 }),
+    row(0, 8, { sys: 132, dia: 82 }), row(0, 20, { sys: 126, dia: 78 }),
+  ]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const bp = page.locator('[data-chart="血压"]');
+  await expect(bp.locator('svg path[data-field="sys"]')).toHaveCount(2);
+  await expect(bp.locator('svg path[data-field="dia"]')).toHaveCount(2);
+
+  const r = await bp.evaluate((card) => {
+    const box = card.getBoundingClientRect();
+    const texts = [...card.querySelectorAll('svg text')].map((t) => t.getBoundingClientRect());
+    return {
+      inside: texts.every((t) => t.left >= box.left - 0.5 && t.right <= box.right + 0.5),
+      count: texts.length,
+      noScroll: document.documentElement.scrollWidth <= window.innerWidth,
+    };
+  });
+  expect(r.count).toBeGreaterThan(5);
+  expect(r.inside).toBe(true);
+  expect(r.noScroll).toBe(true);
 });
