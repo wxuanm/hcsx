@@ -156,6 +156,7 @@ async function start() {
     root: document.getElementById('page-trend'),
     listRecords: () => records.listAll(),
     thresholds,
+    surgeryDate: async () => settingsCache.patient.surgeryDate ?? null,
   });
   const report = bindReport({
     root: document.getElementById('page-report'),

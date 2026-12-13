@@ -52,7 +52,8 @@ test('T-CHART-05 几何输出仅含数字与固定标签，不含用户文本', 
   const g = chartGeometry({ points: [pt(1, 36.0)], refLow: 35.5, refHigh: 37.3, width: 300, height: 180 });
   for (const p of g.points) {
     // shape 是 ▲/● 标记（NFR-03），属于固定字段，不是用户文本
-    assert.deepEqual(Object.keys(p).sort(), ['fill', 'flag', 'measuredAt', 'shape', 'value', 'x', 'y'].sort());
+    // t 为时间戳数字（点选用，T-CHART-27）；measuredAt 为 ISO 时间；均不是用户文本
+    assert.deepEqual(Object.keys(p).sort(), ['fill', 'flag', 'measuredAt', 'shape', 't', 'value', 'x', 'y'].sort());
   }
 });
 

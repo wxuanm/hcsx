@@ -330,3 +330,103 @@ test('T-E2E-49 1 万条虚构记录：切到"全部"后四张图 ≤ 1 秒渲染
   const sysPoints = await page.locator('[data-chart="血压"] svg circle[data-shape="circle"]').count();
   expect(sysPoints).toBeLessThanOrEqual(2 * 530);
 });
+
+// ---- 趋势图第二步第二批（FR-TREND-05/06/14、05 §4.8~4.10）----
+
+test('T-E2E-46 点按绘图区：图下信息行显示所选测量；再点同一处隐藏；aria-live 为 polite', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(-1, 8, { sys: 132, dia: 86 }), row(0, 8, { sys: 118, dia: 72 })]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const bp = page.locator('[data-chart="血压"]');
+  const info = bp.locator('.chart-info');
+  await expect(info).toBeHidden();
+  const svg = bp.locator('svg');
+  const box = await svg.boundingBox();
+  // 点在绘图区中部偏左（靠近较早的那次测量）
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.5);
+  await expect(info).toBeVisible();
+  await expect(info).toHaveAttribute('aria-live', 'polite');
+  await expect(info).toContainText('血压');
+  await expect(bp.locator('svg .tap-cursor')).toHaveCount(1);
+  // 再点同一处 → 隐藏
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.5);
+  await expect(info).toBeHidden();
+  await expect(bp.locator('svg .tap-cursor')).toHaveCount(0);
+});
+
+test('T-E2E-46b 切换时间范围后信息行隐藏', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(0, 8, { sys: 118, dia: 72 })]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const bp = page.locator('[data-chart="血压"]');
+  const box = await bp.locator('svg').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await expect(bp.locator('.chart-info')).toBeVisible();
+  await span(page, '30 天');
+  await expect(bp.locator('.chart-info')).toBeHidden();
+});
+
+test('T-E2E-47 设置手术日期为 3 天前 → 7 天范围的四张图都出现"手术"竖线；10 天前 → 7 天范围不出现，30 天出现', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(-1, 8, { sys: 128, dia: 80, hr: 72, weight: 61.2, temp: 36.6 })]);
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'patient');
+  const surgery = (d) => {
+    const x = new Date();
+    x.setDate(x.getDate() - d);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  };
+  await page.locator('#patient-form input[name="surgeryDate"]').fill(surgery(3));
+  await page.locator('#patient-form').getByRole('button', { name: /保存/ }).first().click();
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  for (const name of ['血压', '心率', '体重', '体温']) {
+    await expect(page.locator(`[data-chart="${name}"] svg .surgery-line`)).toHaveCount(1);
+    await expect(page.locator(`[data-chart="${name}"] svg .tick-surgery`)).toHaveText('手术');
+  }
+
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'patient');
+  await page.locator('#patient-form input[name="surgeryDate"]').fill(surgery(10));
+  await page.locator('#patient-form').getByRole('button', { name: /保存/ }).first().click();
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  await expect(page.locator('[data-chart="血压"] svg .surgery-line')).toHaveCount(0);
+  await span(page, '30 天');
+  await expect(page.locator('[data-chart="血压"] svg .surgery-line')).toHaveCount(1);
+});
+
+test('T-E2E-45 按实际宽度绘制：360px 与 600px 视口下 SVG 的 viewBox 宽等于卡片内容区宽；特大字号时图高随根字号变化', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/tavr/');
+  await seed(page, [row(-1, 8, { sys: 128, dia: 80 })]);
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const bp = page.locator('[data-chart="血压"]');
+  const w360 = await bp.locator('svg').evaluate((s) => s.viewBox.baseVal.width);
+  const box360 = await bp.locator('svg').boundingBox();
+  expect(Math.abs(w360 - box360.width)).toBeLessThanOrEqual(2);
+
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect.poll(() => bp.locator('svg').evaluate((s) => s.viewBox.baseVal.width)).toBeGreaterThan(w360);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await openCard(page, 'font');
+  await page.getByRole('radio', { name: '特大', exact: true }).check();
+  await page.getByRole('link', { name: '趋势', exact: true }).click();
+  const hXlarge = await bp.locator('svg').evaluate((s) => s.viewBox.baseVal.height);
+  expect(hXlarge).toBeGreaterThan(200);
+
+  // 汇总页缩略图：窄屏单列，宽屏 2×2（05 §4.8）
+  await page.getByRole('link', { name: '汇总', exact: true }).click();
+  const cols = () => page.locator('.thumb-grid').evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  await expect.poll(cols).toBe(1);
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect.poll(cols).toBe(2);
+});
+
+test('T-E2E-44b 汇总页缩略图静态：不显示点选信息行', async ({ page }) => {
+  await page.goto('/tavr/');
+  await seed(page, [row(-1, 8, { sys: 128, dia: 80 })]);
+  await page.getByRole('link', { name: '汇总', exact: true }).click();
+  const thumb = page.locator('[data-thumb="血压"]');
+  await expect(thumb.locator('.chart-info')).toHaveCount(0);
+});

@@ -500,7 +500,7 @@ a:focus-visible,
 .chart-card h2 { margin-bottom: 4px; }
 .chart-card svg { display: block; width: 100%; height: auto; margin: 8px 0; overflow: visible; }
 /* SVG 内文字以 viewBox 单位计（320 宽），随卡片宽度等比缩放（05 §4.1） */
-.chart-card .tick { font-size: 0.55rem; fill: var(--text-2); }
+.chart-card .tick { font-size: 0.7rem; fill: var(--text-2); }
 .chart-card .tick-threshold { fill: var(--text); font-weight: 700; }
 .chart-card .grid { stroke: #ECEBE7; stroke-width: 1; }
 .chart-card .axis { stroke: #B5B4AE; stroke-width: 1; }
@@ -511,7 +511,7 @@ a:focus-visible,
 .chart-card .dot { fill: var(--primary); }
 .chart-card .dot-dia { fill: #7A5AA6; }
 .chart-card .flag { fill: var(--urgent-bg); stroke: #fff; stroke-width: 1; }
-.chart-card .end-label { font-size: 0.55rem; font-weight: 700; fill: var(--primary); }
+.chart-card .end-label { font-size: 0.7rem; font-weight: 700; fill: var(--primary); }
 .chart-card .end-dia { fill: #7A5AA6; }
 /* 第二步第一批（05 §4.5~4.7、§4.11）：空心点、聚合竖线、体重提醒线、摘要 */
 .chart-card .dot-hollow { fill: var(--surface); stroke: var(--primary); stroke-width: 1.8; }
@@ -521,6 +521,15 @@ a:focus-visible,
 .chart-card .step-line { stroke: var(--contact-text); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .chart-summary { font-size: 0.85rem; margin: 0 0 4px; }
 .chart-summary .nowrap { white-space: nowrap; }
+/* 第二步第二批（05 §4.8~4.10）：点选信息行、手术日线、点选光标 */
+.chart-info { font-size: 0.9rem; margin: 4px 0; padding: 6px 8px; background: #F2F1ED; border-radius: 8px; overflow-wrap: anywhere; }
+.chart-info[hidden] { display: none; }
+.chart-card .surgery-line { stroke: #8A8A84; stroke-width: 1.2; stroke-dasharray: 2 3; }
+.chart-card .tick-surgery { fill: var(--text-2); font-size: 0.7rem; }
+.chart-card .tap-cursor { stroke: #8A8A84; stroke-width: 1; }
+.chart-card circle.dot-selected { stroke: var(--text); stroke-width: 1.5; }
+.chart-card svg { cursor: crosshair; touch-action: manipulation; }
+.thumb-grid svg { cursor: default; }
 /* 台阶的透明副本：只承载 data-step，不显示 */
 .chart-card .step-hit { stroke: transparent; stroke-width: 0; }
 .weight-flag { color: var(--contact-text); font-weight: 700; }
@@ -529,6 +538,8 @@ a:focus-visible,
 .thumb-grid .card { margin: 0; padding: 8px; }
 .thumb-grid h2 { font-size: 0.9rem; }
 .thumb-grid svg { max-width: 100%; }
+/* 窄屏（< 480px）汇总页缩略图单列，每张图占满一行（05 §4.8）；打印仍为 2×2（见 @media print） */
+@media (max-width: 479.98px) { .thumb-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .table-wrap { overflow-x: auto; }
 .report-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }

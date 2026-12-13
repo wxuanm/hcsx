@@ -1,11 +1,16 @@
 // 趋势页（05 §4、FR-TREND-01~04、FR-TREND-07~13、FR-TREND-15）。数值全部由 core/chart.js 计算；SVG 仅用 createElementNS 与 textContent 生成（SEC-05、T-UI-XSS-01）。
-import { chartGeometry, xTicks, weightChangeLines, aggregationFor, trendSummary, weightReminder } from '../core/chart.js';
+import {
+  chartGeometry, xTicks, weightChangeLines, aggregationFor, trendSummary, weightReminder,
+  nearestSlot, selectionText, surgeryX, thinLabels,
+} from '../core/chart.js';
 import { localDateKey, shiftDateKey } from '../core/dates.js';
 
 // SVG 命名空间标识（不是网络地址，浏览器不发起请求）。T-PRIV-01 的白名单为空，故拼接书写。
 const NS = ['http:', '//www.w3.org/2000/svg'].join('');
-const W = 320;
-const H = 200;
+/** 默认绘图宽度（无法测量时）；实际宽度取卡片内容区（05 §4.8、FR-TREND-14） */
+const W_DEFAULT = 320;
+/** 图高 10rem（大档 200px），随根字号变化 */
+const H_REM = 10;
 /** 文字最小纵向间距（viewBox 单位）：特大字号下 .tick 字高约 13，再留出行距 */
 const LABEL_GAP = 16;
 const SPAN_DAYS = { '7d': 7, '30d': 30, all: null };
@@ -79,6 +84,9 @@ function limitsFor(c, t) {
  * @param {object} [opts]
  * @param {boolean} [opts.thumbnail]  汇总页缩略图：不显示摘要行（05 §4.7）
  * @param {Map} [opts.reminder]  weightReminder(allRecs, wt.gain3d) 的结果；缺省时在此计算
+ * @param {number} [opts.width]    卡片内容区宽度（CSS px）；缺省为 W_DEFAULT
+ * @param {number} [opts.rootPx]   根字号（px）；边距随之变化（05 §4.8）
+ * @param {string} [opts.surgeryDate]  手术日期键（05 §4.10）
  */
 export function renderChartCard(c, recs, t, ticks, from, to, allRecs = recs, opts = {}) {
   const card = el('section', 'card chart-card');
@@ -123,13 +131,16 @@ export function renderChartCard(c, recs, t, ticks, from, to, allRecs = recs, opt
     });
     card.append(p);
   }
+  const width = opts.width ?? W_DEFAULT;
+  const rootPx = opts.rootPx ?? 20;
   const geo = chartGeometry({
     points,
     refLow: limits.band?.refLow,
     refHigh: limits.band?.refHigh,
     thresholds: limits.thresholds,
-    width: W,
-    height: H,
+    width,
+    height: Math.round(H_REM * rootPx),
+    rootPx,
     tFrom: Date.parse(`${from}T00:00:00`),
     tTo: Date.parse(`${shiftDateKey(to, 1)}T00:00:00`),
     minSpan: c.minSpan,
@@ -139,7 +150,17 @@ export function renderChartCard(c, recs, t, ticks, from, to, allRecs = recs, opt
     decimals: c.decimals,
     periodShapes: c.periodShapes,
   });
-  card.append(svgFor(c, geo, ticks, summary));
+  const svg = svgFor(c, geo, ticks, summary, { surgeryDate: opts.surgeryDate, from, to, width, rootPx });
+  card.append(svg);
+
+  // 点选信息行（FR-TREND-05、05 §4.9）：仅趋势页；缩略图静态
+  if (!opts.thumbnail) {
+    const info = el('p', 'chart-info');
+    info.setAttribute('aria-live', 'polite');
+    info.hidden = true;
+    card.append(info);
+    attachTap(svg, geo, info, { name: c.name, unit: c.unit, decimals: c.decimals, aggregate: geo.aggregate });
+  }
 
   // 图例（FR-TREND-02/08/11/15、NFR-03：形状 + 文字，不只靠颜色）。阈值为数字，其余为固定字符串，用 textContent 输出。
   const legend = el('p', 'chart-legend muted');
@@ -176,8 +197,10 @@ function weightLine({ label, days, delta, over }) {
   return p;
 }
 
-function svgFor(c, geo, ticks, summary) {
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', width: '100%' });
+function svgFor(c, geo, ticks, summary, { surgeryDate, from, to, width, rootPx }) {
+  // 1 SVG 单位 = 1 CSS px（05 §4.8）：viewBox 与卡片内容区同宽，文字不随卡片宽度缩放
+  const height = Math.round(H_REM * rootPx);
+  const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', width: '100%' });
   // 读屏说明（FR-TREND-13）：图名 + 摘要
   svg.setAttribute('aria-label', summary ? `${c.name}趋势图：${summary}` : `${c.name}趋势图`);
   svg.dataset.aggregate = geo.aggregate ?? 'none';
@@ -211,11 +234,21 @@ function svgFor(c, geo, ticks, summary) {
 
   // X 轴：基线与日期刻度（与点共用 geo.toX）
   svg.append(svgEl('line', { x1: plot.left, x2: plot.right, y1: plot.bottom, y2: plot.bottom, class: 'axis' }));
-  for (const tick of ticks) {
-    const x = geo.toX(Date.parse(`${tick.key}T00:00:00`));
-    if (x < plot.left - 0.5 || x > plot.right + 0.5) continue;
+  const visible = ticks
+    .map((tick) => ({ tick, x: geo.toX(Date.parse(`${tick.key}T00:00:00`)) }))
+    .filter(({ x }) => x >= plot.left - 0.5 && x <= plot.right + 0.5);
+  const labelW = 0.6 * 0.7 * rootPx * 4; // 最长标签约 4 个字符（如 12/31）
+  const shows = thinLabels(visible.map((v) => v.x), labelW);
+  visible.forEach(({ tick, x }, i) => {
     svg.append(svgEl('line', { x1: fmt(x), x2: fmt(x), y1: plot.bottom, y2: plot.bottom + 4, class: 'axis' }));
-    svg.append(textAt(x, plot.bottom + 16, tick.label, { 'text-anchor': 'middle', class: 'tick tick-x' }));
+    if (shows[i]) svg.append(textAt(x, plot.bottom + 16, tick.label, { 'text-anchor': 'middle', class: 'tick tick-x' }));
+  });
+
+  // 手术日（FR-TREND-06、05 §4.10）：范围内画灰色竖虚线，顶部写"手术"
+  const sx = surgeryX({ surgeryDate, from, to, toX: geo.toX });
+  if (sx != null) {
+    svg.append(svgEl('line', { x1: fmt(sx), x2: fmt(sx), y1: plot.top, y2: plot.bottom, class: 'surgery-line' }));
+    svg.append(textAt(sx, plot.top + 9, '手术', { 'text-anchor': 'middle', class: 'tick tick-surgery' }));
   }
 
   // 体重提醒线（FR-TREND-15）：阶梯虚线
@@ -252,8 +285,10 @@ function svgFor(c, geo, ticks, summary) {
       svg.append(triangle(p.x, p.y));
     } else {
       const hollow = p.fill === 'hollow';
+      const r = hollow ? 3.2 : 3.5;
       svg.append(svgEl('circle', {
-        cx: fmt(p.x), cy: fmt(p.y), r: hollow ? 3.2 : 3.5, 'data-shape': 'circle', 'data-fill': p.fill,
+        cx: fmt(p.x), cy: fmt(p.y), r, 'data-shape': 'circle', 'data-fill': p.fill,
+        'data-r': r, 'data-slot-x': fmt(p.x),
         class: `dot dot-${p.field}${hollow ? ' dot-hollow' : ''}`,
       }));
     }
@@ -266,6 +301,47 @@ function svgFor(c, geo, ticks, summary) {
     svg.append(textAt(l.x, l.y, l.text, { 'dominant-baseline': 'middle', class: `end-label end-${l.field}`, 'data-end-label': l.field }));
   }
   return svg;
+}
+
+/**
+ * 点选（FR-TREND-05、05 §4.9）：点击绘图区内任意位置，选中横向最近的时间点，结果显示在图下方的信息行。
+ * 再点同一位置、点绘图区外或切换范围时取消。坐标用 SVG 的屏幕矩阵换算到 viewBox。
+ */
+function attachTap(svg, geo, info, meta) {
+  let selected = null;
+  // 选中的点恢复原半径（05 §4.9：选中的点加大）
+  const clearDots = () => {
+    svg.querySelectorAll('circle.dot-selected').forEach((c) => {
+      c.setAttribute('r', c.dataset.r);
+      c.classList.remove('dot-selected');
+    });
+  };
+  const hide = () => {
+    selected = null;
+    clearDots();
+    info.hidden = true;
+    info.replaceChildren();
+    svg.querySelector('.tap-cursor')?.remove();
+  };
+  svg.addEventListener('click', (ev) => {
+    const pt = svg.createSVGPoint();
+    pt.x = ev.clientX;
+    pt.y = ev.clientY;
+    const local = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const slot = nearestSlot(geo, local.x);
+    if (!slot) return hide();
+    if (selected && selected.x === slot.x) return hide();
+    selected = slot;
+    svg.querySelector('.tap-cursor')?.remove();
+    svg.append(svgEl('line', { x1: fmt(slot.x), x2: fmt(slot.x), y1: geo.plot.top, y2: geo.plot.bottom, class: 'tap-cursor' }));
+    clearDots();
+    svg.querySelectorAll(`circle[data-slot-x="${fmt(slot.x)}"]`).forEach((c) => {
+      c.setAttribute('r', Number(c.dataset.r) + 2);
+      c.classList.add('dot-selected');
+    });
+    info.textContent = selectionText({ slot, ...meta });
+    info.hidden = false;
+  });
 }
 
 /** 在时间范围内取记录（按本地日期，含边界） */
@@ -283,13 +359,37 @@ function inSpan(records, span, now) {
  * @param {() => object} deps.thresholds   当前阈值（数值）
  * @param {() => Date} [deps.now]
  */
-export function bindTrend({ root, listRecords, thresholds, now = () => new Date() }) {
+export function bindTrend({ root, listRecords, thresholds, surgeryDate = async () => null, now = () => new Date() }) {
   const chartsEl = root.querySelector('#trend-charts');
   const emptyEl = root.querySelector('#trend-empty');
   let span = '7d';
   // 本页内切换时间范围只改变显示方式，沿用进入页面时读取的记录（NFR-04：1 万条时读取 IndexedDB 是主要耗时）。
   // 记录只在其他页面被修改；每次进入趋势页 app.js 都调用 render() 重新读取。
   let cached = null;
+  let surgery = null;
+  // 卡片宽度变化（旋转屏幕、切换字号档）时重绘（05 §4.8）；不轮询
+  // 图宽取卡片内容区（去掉卡片内边距与边框），不是容器宽度：否则 viewBox 比实际 SVG 宽，文字会被缩小（05 §4.8）
+  const chartsWidth = () => {
+    const card = chartsEl.querySelector('.chart-card');
+    if (card) {
+      const cs = getComputedStyle(card);
+      const inner = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (inner > 0) return inner;
+    }
+    const container = chartsEl.clientWidth;
+    const pad = 2 * 16; // 卡片左右内边距的估计值（首次绘制、尚无卡片时）
+    return container > pad ? container - pad : W_DEFAULT;
+  };
+  if (typeof ResizeObserver !== 'undefined') {
+    let lastW = null;
+    new ResizeObserver(() => {
+      const w = chartsWidth();
+      if (w !== lastW && cached) {
+        lastW = w;
+        draw();
+      }
+    }).observe(chartsEl);
+  }
 
   root.querySelectorAll('input[name="span"]').forEach((r) => {
     r.addEventListener('change', () => {
@@ -301,6 +401,7 @@ export function bindTrend({ root, listRecords, thresholds, now = () => new Date(
   });
 
   async function render() {
+    surgery = await surgeryDate();
     cached = { all: await listRecords(), reminder: null, gain3d: null };
     draw();
   }
@@ -324,7 +425,11 @@ export function bindTrend({ root, listRecords, thresholds, now = () => new Date(
     }
     const { reminder } = cached;
 
-    for (const c of CHARTS) chartsEl.append(renderChartCard(c, recs, t, ticks, from, to, all, { reminder }));
+    const width = chartsWidth();
+    const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 20;
+    for (const c of CHARTS) {
+      chartsEl.append(renderChartCard(c, recs, t, ticks, from, to, all, { reminder, width, rootPx, surgeryDate: surgery }));
+    }
   }
 
   return { render };

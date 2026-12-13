@@ -4,9 +4,27 @@ import { localDateKey, shiftDateKey, calendarDaysBetween } from './dates.js';
 const PAD_RATIO = 0.1;
 /** 缺测断线的间隔上限（05 §4.4、ADR-024）：超过 36 小时断开，等于不断开 */
 export const MAX_GAP_MS = 36 * 3600 * 1000;
-/** 绘图区边距（05 §4.1）：左侧 Y 刻度列，右侧线末端名称，底部 X 日期。四张图相同（T-CHART-16） */
-export const PLOT = { left: 34, right: 48, top: 10, bottom: 24 };
 const DEFAULT_LABEL_GAP = 14;
+/** 默认根字号（大档 20px，FR-SET-04）；刻度字号 0.7rem，名称字号 0.7rem */
+const DEFAULT_ROOT_PX = 20;
+
+/**
+ * 绘图区边距（05 §4.8、T-CHART-25）：由根字号线性推算，四张图相同（T-CHART-16）。
+ * 左 = 2.4 × 刻度字号（容纳 `100`、`37.3`）；右 = 3.4 × 名称字号（容纳"收缩压"）；底 = 1.6 × 刻度字号。
+ * @param {number} rootPx  当前根字号（px）
+ */
+export function marginsFor(rootPx = DEFAULT_ROOT_PX) {
+  const tick = 0.7 * rootPx;
+  return {
+    left: round1(2.4 * tick),
+    right: round1(3.4 * tick),
+    top: round1(0.5 * tick),
+    bottom: round1(1.6 * tick),
+  };
+}
+const round1 = (n) => Math.round(n * 10) / 10;
+/** 大档默认边距（与 marginsFor(20) 相同），测试与文档引用 */
+export const PLOT = marginsFor(DEFAULT_ROOT_PX);
 
 /**
  * 计算一张折线图的几何（T-CHART-01~24、T-CHART-30）。
@@ -35,7 +53,7 @@ const DEFAULT_LABEL_GAP = 14;
 export function chartGeometry({
   points, refLow, refHigh, width, height, tFrom, tTo, thresholds, minSpan = 0,
   minLabelGap = DEFAULT_LABEL_GAP, endLabels, aggregate = 'none', decimals = 1, periodShapes = false,
-  flagAbove = refHigh, flagBelow = refLow,
+  rootPx = DEFAULT_ROOT_PX, flagAbove = refHigh, flagBelow = refLow,
 }) {
   const legend = { reference: '参考范围（当前设置）', flag: '▲ 超出提示范围' };
   const hasBand = Number.isFinite(refLow) && Number.isFinite(refHigh);
@@ -66,12 +84,13 @@ export function chartGeometry({
   const items = aggregated ? bucketItems(points, aggregate, x0, x1, decimals, dirOf) : points.map((p) => {
     const dir = dirOf(p);
     return {
-      field: p.field, t: p.t, value: p.value, measuredAt: p.measuredAt, period: p.period, step: p.step,
+      field: p.field, t: p.t, value: p.value, measuredAt: p.measuredAt, period: p.period, step: p.step, rid: p.rid,
       n: 1, min: p.value, max: p.value, high: dir === 'high', low: dir === 'low',
     };
   });
 
-  const plot = { left: PLOT.left, right: width - PLOT.right, top: PLOT.top, bottom: height - PLOT.bottom };
+  const m = marginsFor(rootPx);
+  const plot = { left: m.left, right: width - m.right, top: m.top, bottom: height - m.bottom };
 
   // Y 轴：数据（聚合时含竖线两端）、阈值线与提醒线的并集；不足最小跨度时以中点扩展；上下各留 10%（T-CHART-01/10/13/30）
   let lo = Infinity;
@@ -108,8 +127,11 @@ export function chartGeometry({
     // 只有 1 次测量时，▲ 就画在该点上；多次时画在竖线端点，平均点不画 ▲（05 §4.6）
     const single = it.n === 1;
     const flag = it.high || it.low;
-    const out = { x, y: toY(it.value), value: it.value, measuredAt: it.measuredAt };
+    const out = { x, y: toY(it.value), value: it.value, measuredAt: it.measuredAt, t: it.t };
     if (it.field) out.field = it.field;
+    if (it.period) out.period = it.period;
+    if (it.rid) out.rid = it.rid;
+    if (it.flag != null) out.flag = it.flag;
     if (aggregated) Object.assign(out, { key: it.key, n: it.n, min: it.min, max: it.max });
     out.flag = flag;
     // 形状 + 颜色同时区分（FR-TREND-02、NFR-03）
@@ -496,4 +518,103 @@ export function weightChangeLines(records, latest, t) {
     const { delta } = weightChange(records, days, latest.measuredAt, latest.weight);
     return { label, days, delta, over: delta != null && delta >= t[key] };
   });
+}
+
+/**
+ * 日期标签隔显（T-CHART-26、05 §4.8）：标签宽度大于相邻间距时，只显示第 1、3、5… 个（首个总显示）。
+ * @param {number[]} xs  各刻度的 x 坐标（升序）
+ * @param {number} labelWidth  单个标签的宽度（同一单位）
+ * @returns {boolean[]}  每个刻度是否显示文字；刻度短线仍全部画出
+ */
+export function thinLabels(xs, labelWidth) {
+  if (xs.length === 0) return [];
+  let minGap = Infinity;
+  for (let i = 1; i < xs.length; i += 1) minGap = Math.min(minGap, xs[i] - xs[i - 1]);
+  if (xs.length === 1 || minGap >= labelWidth) return xs.map(() => true);
+  return xs.map((_, i) => i % 2 === 0);
+}
+
+/**
+ * 点击选中（T-CHART-27、05 §4.9）：返回横向距离最近的时间点（不聚合为一次测量，聚合为一个时间段）。
+ * 同一时间的多个字段（血压收缩压与舒张压）作为一个时间点返回。等距时取较晚的一个。绘图区外返回 null。
+ * @param {ReturnType<typeof chartGeometry>} g
+ * @param {number} x  点击位置（与 g 相同坐标系）
+ * @returns {{x: number, t: number, items: object[]} | null}
+ */
+export function nearestSlot(g, x) {
+  if (!g || g.empty || !g.points || g.points.length === 0) return null;
+  if (x < g.plot.left || x > g.plot.right) return null;
+  // 先按位置聚成"时间点"：同一 x（同一时间或同一时间段）为一个点
+  const slots = new Map();
+  for (const p of g.points) {
+    const key = p.x.toFixed(3);
+    if (!slots.has(key)) slots.set(key, { x: p.x, t: p.t, items: [] });
+    slots.get(key).items.push(p);
+  }
+  // 距离相等（含浮点误差）时取较晚的（x 更大）。用容差比较，避免 1e-13 级的浮点差决定结果
+  const EPS = 1e-6;
+  let best = null;
+  for (const s of slots.values()) {
+    const d = Math.abs(s.x - x);
+    if (best === null || d < best.d - EPS || (Math.abs(d - best.d) <= EPS && s.x > best.s.x)) best = { s, d };
+  }
+  return { x: best.s.x, t: best.s.t, items: best.s.items };
+}
+
+/** 手术日 x 坐标（T-CHART-29、05 §4.10）：该日 12:00；不在范围内或未设置 → null（范围起止日含在内） */
+export function surgeryX({ surgeryDate, from, to, toX }) {
+  if (!surgeryDate) return null;
+  if (surgeryDate < from || surgeryDate > to) return null;
+  return toX(Date.parse(`${surgeryDate}T12:00:00`));
+}
+
+/**
+ * 选中信息文字（T-CHART-28、05 §4.9）：
+ * - 不聚合：`12月7日 08:15 早上 · 血压 132/78 mmHg`，超出时末尾加 ` ▲ 超出提示范围`；
+ * - 按日：`12月7日 · 3 次 · 平均 128/80 · 最高 146/92 · 最低 118/74 mmHg`；
+ * - 按周：`11月30日–12月6日 · …`。
+ * 只使用数字与固定中文标签（SEC-05）。
+ * @param {object} p
+ * @param {{items: object[]} | null} p.slot  nearestSlot 的结果
+ * @param {string} p.name  指标名（血压、心率…）
+ * @param {string} p.unit
+ * @param {number} p.decimals
+ * @param {'none'|'day'|'week'} p.aggregate
+ * @returns {string}  无选中时为空字符串
+ */
+export function selectionText({ slot, name, unit, decimals, aggregate }) {
+  if (!slot) return '';
+  const f = (v) => (Number.isFinite(v) ? v.toFixed(decimals) : '—');
+  const PERIOD = { morning: '早上', noon: '中午', evening: '晚上' };
+  if (aggregate === 'none') {
+    const it = slot.items[0];
+    const when = it.measuredAt;
+    const [, mo, da] = when.slice(0, 10).split('-').map(Number);
+    const hhmm = when.slice(11, 16);
+    const period = it.period ? PERIOD[it.period] : '';
+    const head = `${mo}月${da}日 ${hhmm}${period ? ` ${period}` : ''}`;
+    const isBP = slot.items.some((i) => i.field === 'dia');
+    const value = isBP
+      ? `${f(slot.items.find((i) => i.field === 'sys').value)}/${f(slot.items.find((i) => i.field === 'dia').value)} ${unit}`
+      : `${f(it.value)} ${unit}`;
+    const over = slot.items.some((i) => i.flag) ? ' ▲ 超出提示范围' : '';
+    return `${head} · ${name} ${value}${over}`;
+  }
+  // 聚合：一个时间段（一天或一周），血压两个字段分别汇总
+  const it0 = slot.items[0];
+  const dayStart = it0.key;
+  const [y, m, d] = dayStart.split('-').map(Number);
+  const dateText = aggregate === 'week'
+    ? (() => {
+      const end = new Date(Date.UTC(y, m - 1, d + 6));
+      return `${m}月${d}日–${end.getUTCMonth() + 1}月${end.getUTCDate()}日`;
+    })()
+    : `${m}月${d}日`;
+  const n = Math.max(...slot.items.map((i) => i.n));
+  const parts = slot.items.length === 2 && slot.items.some((i) => i.field === 'dia')
+    ? [`平均 ${f(slot.items.find((i) => i.field === 'sys').value)}/${f(slot.items.find((i) => i.field === 'dia').value)}`,
+      `最高 ${f(slot.items.find((i) => i.field === 'sys').max)}/${f(slot.items.find((i) => i.field === 'dia').max)}`,
+      `最低 ${f(slot.items.find((i) => i.field === 'sys').min)}/${f(slot.items.find((i) => i.field === 'dia').min)} ${unit}`]
+    : [`平均 ${f(it0.value)}`, `最高 ${f(it0.max)}`, `最低 ${f(it0.min)} ${unit}`];
+  return [`${dateText}`, `${n} 次`, ...parts].join(' · ');
 }
